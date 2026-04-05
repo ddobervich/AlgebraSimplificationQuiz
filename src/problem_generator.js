@@ -1,0 +1,711 @@
+import { Expr } from "./Expr.js";
+
+function insertRandom(array, element) {
+  const randomIndex = Math.floor(Math.random() * (array.length + 1));
+  array.splice(randomIndex, 0, element);
+  return array;
+}
+
+function exponentialTerm(base = "x", min = -10, max = 10) {
+  let out = new Expr(base);
+  out.pow(randomInt(min, max));
+  return out;
+}
+
+function randomInt(min, max) {
+  for (;;) {
+    const val = Math.floor(Math.random() * (max - min + 1)) + min;
+    if (val !== 0) return val;
+    if (min === 0 && max === 0) return 0; // only possible value; avoid infinite loop
+  }
+}
+
+// (a^b * c^d)^e
+function multiplyInTrue() {
+  const numTerms = randomInt(2, 3);
+  const vars = Expr.randomVarNames(numTerms);
+  const exponents = Array.from({ length: numTerms }, () => randomInt(-4, 4));
+  const pow = Math.random() < 0.5 ? -randomInt(2, 5) : randomInt(2, 5);
+
+  const out = [];
+  const out2 = [];
+  for (let i = 0; i < vars.length; i++) {
+    let term = new Expr(vars[i]);
+    term = term.pow(exponents[i]);
+    out.push(term.toString());
+
+    let term2 = new Expr(vars[i]);
+    term2 = term2.pow(exponents[i]*pow);
+    out2.push(term2.toString());
+  }
+
+  const expr1 = new Expr(out.join(" \\cdot ")).paren().pow(pow);
+  const expr2 = new Expr(out2.join(" \\cdot "));
+
+  const result =
+    expr1.toString() +
+    "\\quad \\longrightarrow \\quad " +
+    expr2.toString();
+  
+  return result;
+}
+
+// root of (a^b * c^d)
+function multiplyInRootTrue() {
+  const numTerms = randomInt(2, 3);
+  const vars = Expr.randomVarNames(numTerms);
+  const exponents = Array.from({ length: numTerms }, () => randomInt(-4, 4));
+  const pow = randomInt(2, 5);
+
+  const out = [];
+  const out2 = [];
+  for (let i = 0; i < vars.length; i++) {
+    let term = new Expr(vars[i]);
+    term = term.pow(exponents[i]);
+    out.push(term.toString());
+
+    let term2 = new Expr(vars[i]);
+    term2 = term2.pow(exponents[i]).root(pow);
+    out2.push(term2.toString());
+  }
+
+  const expr1 = new Expr(out.join(" \\cdot ")).root(pow);
+  const expr2 = out2.join(" \\cdot ");
+
+  return (
+    expr1.toString() +
+    "\\quad \\longrightarrow \\quad " +
+    expr2.toString()
+  );
+}
+
+// root of (a^b * c^d)
+function multiplyInRootFalse() {
+  const numTerms = randomInt(2, 3);
+  const vars = Expr.randomVarNames(numTerms);
+  const exponents = Array.from({ length: numTerms }, () => randomInt(-4, 4));
+  const pow = randomInt(2, 5);
+
+  const out = [];
+  const out2 = [];
+  for (let i = 0; i < vars.length; i++) {
+    let term = new Expr(vars[i]);
+    term = term.pow(exponents[i]);
+    out.push(term.toString());
+
+    let term2 = new Expr(vars[i]);
+    term2 = term2.pow(exponents[i]).root(pow);
+    out2.push(term2.toString());
+  }
+
+  const expr1 = new Expr(out.join(" + ")).root(pow);
+  const expr2 = out2.join(" + ");
+
+  return (
+    expr1.toString() +
+    "\\quad \\longrightarrow \\quad " +
+    expr2.toString()
+  );
+}
+
+// (a^b / c^d)^e
+function multiplyIn2True() {
+  const numTerms = randomInt(1, 2);
+  const vars = Expr.randomVarNames(numTerms);
+  const exponents = Array.from({ length: numTerms }, () => randomInt(-4, 4));
+
+  const numerTerms = vars.map((base, i) => new Expr(base).pow(exponents[i]));
+
+  const numTerms2 = randomInt(1, 2);
+  const vars2 = Expr.randomVarNames(numTerms2);
+  const exponents2 = Array.from({ length: numTerms2 }, () => randomInt(-4, 4));
+
+  const denomTerms = vars2.map((base, i) => new Expr(base).pow(exponents2[i]));
+
+  const expon = Math.random() < 0.5 ? -randomInt(2, 5) : randomInt(2, 5);
+
+  const expr1 = Expr.frac(
+    numerTerms.join("\\cdot "),
+    denomTerms.join("\\cdot ")
+  )
+    .paren()
+    .pow(expon);
+
+  const numerTerms2 = vars.map((base, i) =>
+    new Expr(base).pow(exponents[i] * expon)
+  );
+  const denomTerms2 = vars2.map((base, i) =>
+    new Expr(base).pow(exponents2[i] * expon)
+  );
+
+  const expr2 = Expr.frac(
+    numerTerms2.join("\\cdot "),
+    denomTerms2.join("\\cdot ")
+  );
+
+  return (
+    expr1.toString() + "\\quad \\longrightarrow \\quad" + expr2.toString()
+  );
+}
+
+// (a / b )^Q --> a^Q / b^Q
+function multiplyIn3True(joinBy = "*") {
+  if (joinBy === "*") joinBy = "\\cdot ";
+
+  const numTerms = randomInt(2, 3);
+  const vars = Expr.randomVarNames(numTerms);
+  const exponents = Array.from({ length: numTerms }, () => randomInt(-4, 4));
+
+  const numerTerms = vars.map((base, i) => new Expr(base).pow(exponents[i]));
+
+  const numTerms2 = randomInt(1, 2);
+  const vars2 = Expr.randomVarNames(numTerms2);
+  const exponents2 = Array.from({ length: numTerms2 }, () => randomInt(-4, 4));
+
+  const denomTerms = vars2.map((base, i) => new Expr(base).pow(exponents2[i]));
+
+  const expon = Math.random() < 0.5 ? -randomInt(2, 5) : randomInt(2, 5);
+
+  const expr1 = Expr.frac(numerTerms.join(joinBy), denomTerms.join(joinBy))
+    .paren()
+    .pow(expon);
+
+  const expr2 = Expr.frac(
+    new Expr(numerTerms.join(joinBy)).paren().pow(expon),
+    new Expr(denomTerms.join(joinBy)).paren().pow(expon)
+  );
+
+  return (
+    expr1.toString() + "\\quad \\longrightarrow \\quad" + expr2.toString()
+  );
+}
+
+function multiplyInRoot3True(joinBy = "*") {
+  if (joinBy === "*") joinBy = "\\cdot ";
+
+  const numTerms = randomInt(2, 3);
+  const vars = Expr.randomVarNames(numTerms);
+  const exponents = Array.from({ length: numTerms }, () => randomInt(-4, 4));
+
+  const numerTerms = vars.map((base, i) => new Expr(base).pow(exponents[i]));
+
+  const numTerms2 = randomInt(1, 2);
+  const vars2 = Expr.randomVarNames(numTerms2);
+  const exponents2 = Array.from({ length: numTerms2 }, () => randomInt(-4, 4));
+
+  const denomTerms = vars2.map((base, i) => new Expr(base).pow(exponents2[i]));
+
+  const expon = randomInt(2, 5);
+
+  const expr1 = Expr.frac(
+    numerTerms.join(joinBy),
+    denomTerms.join(joinBy)
+  ).root(expon);
+
+  const expr2 = Expr.frac(
+    new Expr(numerTerms.join(joinBy)).root(expon),
+    new Expr(denomTerms.join(joinBy)).root(expon)
+  );
+
+  return (
+    expr1.toString() + "\\quad \\longrightarrow \\quad" + expr2.toString()
+  );
+}
+
+function multiplyIn2False() {
+  const numTerms = randomInt(2, 3);
+  const vars = Expr.randomVarNames(numTerms);
+  const exponents = Array.from({ length: numTerms }, () => randomInt(-4, 4));
+
+  const numerTerms = vars.map((base, i) => new Expr(base).pow(exponents[i]));
+
+  const numTerms2 = randomInt(1, 2);
+  const vars2 = Expr.randomVarNames(numTerms2);
+  const exponents2 = Array.from({ length: numTerms2 }, () => randomInt(-4, 4));
+
+  const denomTerms = vars2.map((base, i) => new Expr(base).pow(exponents2[i]));
+
+  const expon = Math.random() < 0.5 ? -randomInt(2, 5) : randomInt(2, 5);
+
+  const expr1 = Expr.frac(numerTerms.join("+"), denomTerms.join("+"))
+    .paren()
+    .pow(expon);
+
+  const numerTerms2 = vars.map((base, i) =>
+    new Expr(base).pow(exponents[i] * expon)
+  );
+  const denomTerms2 = vars2.map((base, i) =>
+    new Expr(base).pow(exponents2[i] * expon)
+  );
+
+  const expr2 = Expr.frac(numerTerms2.join(" + "), denomTerms2.join(" + "));
+
+  return (
+    expr1.toString() + "\\quad \\longrightarrow \\quad" + expr2.toString()
+  );
+}
+
+function multiplyInRoot2False() {
+  const numTerms = randomInt(2, 3);
+  const vars = Expr.randomVarNames(numTerms);
+  const exponents = Array.from({ length: numTerms }, () => randomInt(-4, 4));
+
+  const numerTerms = vars.map((base, i) => new Expr(base).pow(exponents[i]));
+
+  const numTerms2 = randomInt(1, 2);
+  const vars2 = Expr.randomVarNames(numTerms2);
+  const exponents2 = Array.from({ length: numTerms2 }, () => randomInt(-4, 4));
+
+  const denomTerms = vars2.map((base, i) => new Expr(base).pow(exponents2[i]));
+
+  const expon = randomInt(2, 5);
+
+  const expr1 = Expr.frac(numerTerms.join("+"), denomTerms.join("+")).root(
+    expon
+  );
+
+  const numerTerms2 = vars.map((base, i) =>
+    new Expr(base).pow(exponents[i]).root(expon)
+  );
+  const denomTerms2 = vars2.map((base, i) =>
+    new Expr(base).pow(exponents2[i]).root(expon)
+  );
+
+  const expr2 = Expr.frac(numerTerms2.join(" + "), denomTerms2.join(" + "));
+
+  return (
+    expr1.toString() + "\\quad \\longrightarrow \\quad" + expr2.toString()
+  );
+}
+
+function multiplyInFalse() {
+  const numTerms = randomInt(2, 3);
+  const vars = Expr.randomVarNames(numTerms);
+  const exponents = Array.from({ length: numTerms }, () => randomInt(-4, 4));
+  const pow = Math.random() < 0.5 ? -randomInt(2, 5) : randomInt(2, 5);
+
+  const out = [];
+  const out2 = [];
+  for (let i = 0; i < vars.length; i++) {
+    let term = new Expr(vars[i]);
+    term = term.pow(exponents[i]);
+    out.push(term.toString());
+
+    let term2 = new Expr(vars[i]);
+    term2 = term2.pow(exponents[i] * pow);
+    out2.push(term2.toString());
+  }
+
+  const expr1 = new Expr(out.join(" + ")).paren().pow(pow);
+  const expr2 = out2.join(" + ");
+
+  return expr1.toString() + "\\quad \\longrightarrow \\quad " + expr2.toString();
+}
+
+function moveDownTrue(joinBy = "*") {
+  if (joinBy === "*") joinBy = "\\cdot ";
+
+  const numTerms = 2;
+
+  const numerVars = Expr.randomVarNames(numTerms);
+  const numerExponents = Array.from({ length: numTerms }, () => randomInt(-9, 9));
+  const numerator= numerVars.map((base, i) => new Expr(base).pow(numerExponents[i]));
+
+  const denomVars = Expr.randomVarNames(numTerms);
+  const denomExponents = Array.from({ length: numTerms }, () => randomInt(-9, 9));
+  const denominator= denomVars.map((base, i) => new Expr(base).pow(denomExponents[i]));
+
+  //create a single list from numerVars and denomVars
+  const allVars = [...numerVars, ...denomVars];
+
+  const A = new Expr(Expr.randomVarName(allVars));  // exclude used variables
+  let B = randomInt(-9, 9);
+  const toMove = A.pow(B)
+  const moved = A.pow(-B)
+
+  // insert toMove into a copy of numerator at randomIndex
+  const numeratorCopy = [...numerator];
+  const randomIndex = randomInt(0, numerator.length - 1);
+  numerator.splice(randomIndex, 0, toMove);
+
+  // insert moved into a copy of denominator at randomIndex2
+  const denominatorCopy = [...denominator];
+  const randomIndex2 = randomInt(0, denominator.length - 1);
+  denominator.splice(randomIndex2, 0, moved);
+
+  console.log(numeratorCopy);
+  console.log(denominator);
+
+  console.log(numerator);
+  console.log(denominatorCopy);
+
+  const expr2 = Expr.frac(numeratorCopy.join(joinBy), denominator.join(joinBy));
+  const expr1 = Expr.frac(numerator.join(joinBy), denominatorCopy.join(joinBy));
+
+  return (
+    expr1.toString() + "\\quad \\longrightarrow \\quad" + expr2.toString()
+  );
+}
+
+function cancelThingsFalse() {
+  const expressions = [
+    Expr.smallExpr(randomInt(1, 2)),
+    Expr.smallExpr(randomInt(1, 2)),
+  ];
+  const expr1 = expressions[0].over(shuffle(expressions).join(" + "));
+  const expr2 = new Expr("1").over(expressions.slice(1, expressions.length));
+  return (
+    expr1.toString() + "\\quad \\longrightarrow \\quad" + expr2.toString()
+  );
+}
+
+function cancelThingsFalse2() {
+  const expressions = [
+    Expr.smallExpr(randomInt(1, 2)),
+    Expr.smallExpr(randomInt(1, 2)),
+  ];
+  const expr1 = expressions[0].over(shuffle(expressions).join(" + "));
+  const expr2 = expressions.slice(1, expressions.length);
+
+  return (
+    expr1.toString() + "\\quad \\longrightarrow \\quad " + expr2.toString()
+  );
+}
+
+function splitApartFalse() {
+  const expressions = [
+    Expr.smallExpr(randomInt(1, 1)),
+    Expr.smallExpr(randomInt(1, 1)),
+  ];
+
+  const numer = Expr.smallExpr(randomInt(1, 1));
+
+  const expr1 = numer.copy().over(expressions[0] + "+" + expressions[1]);
+  const expr2 = numer
+    .copy()
+    .over(expressions[0])
+    .plus(numer.copy().over(expressions[1]));
+
+  return (
+    expr1.toString() + "\\quad \\longrightarrow \\quad" + expr2.toString()
+  );
+}
+
+function splitApartFalse2() {
+  const expressions = [
+    Expr.smallExpr(randomInt(1, 1)),
+    Expr.smallExpr(randomInt(1, 1)),
+  ];
+
+  const numer = Expr.smallExpr(randomInt(1, 1));
+
+  const expr1 = numer.copy().over(expressions[0] + "\\cdot " + expressions[1]);
+  const expr2 = numer
+    .copy()
+    .over(expressions[0])
+    .times(numer.copy().over(expressions[1]));
+
+  return (
+    expr1.toString() + "\\quad \\longrightarrow \\quad" + expr2.toString()
+  );
+}
+
+function splitApartTrue() {
+  const expressions = [Expr.smallExpr(1), Expr.smallExpr(1)];
+
+  const denom = Expr.smallExpr(1);
+
+  const expr1 = expressions[0]
+    .copy()
+    .plus(expressions[1].copy())
+    .over(denom.copy());
+  const expr2 = expressions[0]
+    .over(denom.copy())
+    .plus(expressions[1].over(denom.copy()));
+
+  return (
+    expr1.toString() + "\\quad \\longrightarrow \\quad" + expr2.toString()
+  );
+}
+
+function testNewLib() {
+  const A = new Expr("x").pow(2);
+  const expr1 = Expr.makeExpression("A / (A + 1)", { A });
+  return expr1.toString();
+}
+
+function moveItSwap(joinBy = "*") {
+  //if (joinBy === "*") joinBy = "\\cdot ";
+
+  const vars = Expr.randomVarNames(3);
+  const exponents = Array.from({ length: 3 }, () => randomInt(-9, -1));
+  const A1 = new Expr(vars[0]).pow(exponents[0]);
+  const B1 = new Expr(vars[1]).pow(exponents[1]);
+  const C1 = new Expr(vars[2]).pow(exponents[2]);
+
+  const A2 = new Expr(vars[0]).pow(exponents[0] * -1);
+  const B2 = new Expr(vars[1]).pow(exponents[1] * -1);
+  const C2 = new Expr(vars[2]).pow(exponents[2] * -1);
+
+  const numerator1 = Expr.makeExpression("A1", { A1 });
+  const denominator1 = Expr.makeExpression("A1" + joinBy + "B1" + joinBy + "C1", { A1, B1, C1 });
+
+  const numerator2 = Expr.makeExpression("A2", { A2 });
+  const denominator2 = Expr.makeExpression("A2" + joinBy + "B2" + joinBy + "C2", { A2, B2, C2 });
+
+  const expr1 = numerator1.over(denominator1);
+  const expr2 = denominator2.over(numerator2);
+
+  return expr1.toString() + "\\quad \\longrightarrow \\quad " + expr2.toString();
+  }
+
+const allProblems = [
+  {
+    problem: () => multiplyInTrue(),
+    answer: true,
+    displayName: "multiply in"
+  },
+  {
+    problem: () => multiplyInRootTrue(),
+    answer: true,
+    displayName: "multiply in"
+  },
+  {
+    problem: () => multiplyInRootFalse(),
+    answer: false,
+    displayName: "multiply in"
+  },
+  {
+    problem: () => multiplyIn3True(),
+    answer: true,
+    displayName: "multiply in"
+  },
+  {
+    problem: () => multiplyIn3True("+"),
+    answer: true,
+    displayName: "multiply in"
+  },
+  {
+    problem: () => multiplyInRoot3True(),
+    answer: true,
+    displayName: "multiply in"
+  },
+  {
+    problem: () => multiplyInRoot3True("+"),
+    answer: true,
+    displayName: "multiply in"
+  },
+  {
+    problem: () => multiplyInFalse(),
+    answer: false,
+    displayName: "multiply in"
+  },
+  {
+    problem: () => cancelThingsFalse(),
+    answer: false,
+    displayName: "cancel things"
+  },
+  {
+    problem: () => cancelThingsFalse2(),
+    answer: false,
+    displayName: "cancel things"
+  },
+  {
+    problem: () => splitApartFalse(),
+    answer: false,
+    displayName: "split apart"
+  },
+  {
+    problem: () => splitApartFalse2(),
+    answer: false,
+    displayName: "split apart"
+  },
+  {
+    problem: () => splitApartTrue(),
+    answer: true,
+    displayName: "split apart"
+  },
+  {
+    problem: () => moveDownTrue(),
+    answer: true,
+    displayName: "move up or down"
+  },
+  {
+    problem: () => moveDownTrue("+"),
+    answer: false,
+    displayName: "move up or down"
+  },
+  {
+    problem: () => moveItSwap(),
+    answer: true,
+    displayName: "move up or down"
+  },
+  {
+    problem: () => moveItSwap("+"),
+    answer: false,
+    displayName: "move up or down"
+  },
+];
+
+function shuffle(arr) {
+  let copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]]; // Swap elements
+  }
+  return copy;
+}
+
+function randomProblem() {
+  const item = allProblems[Math.floor(Math.random() * allProblems.length)];
+  return () => item.problem();
+}
+
+//export function generateProblems(arraySize) {
+  //return Array.from({ length: arraySize }, testNewLib);
+//  return shuffle(allProblems).map((prob) => prob());
+//}
+
+ export function generateProblems(arraySize) {
+   return Array.from({ length: arraySize }, randomProblem).map((prob) => prob());
+ }
+
+ /** Returns one problem from each problem type (the full set you were choosing from). */
+ export function getAllProblems() {
+   return allProblems.map((item) => item.problem());
+ }
+
+ /**
+  * One row per entry in allProblems: fixed LaTeX for this attempt, display label, and correct true/false.
+  */
+ export function getAllProblemQuizData() {
+   return allProblems.map((item) => ({
+     displayName: item.displayName,
+     answer: item.answer,
+     latex: item.problem(),
+   }));
+ }
+
+ /** Sorted unique `displayName` values from `allProblems` (for filter UI). */
+ export function getUniqueQuizDisplayNames() {
+   const names = [...new Set(allProblems.map((p) => p.displayName))];
+   names.sort((a, b) => a.localeCompare(b));
+   return names;
+ }
+
+ /**
+  * Quiz rows only for entries whose `displayName` is in `allowedDisplayNames` (Set or iterable).
+  */
+ export function getFilteredProblemQuizData(allowedDisplayNames) {
+   const allowed =
+     allowedDisplayNames instanceof Set
+       ? allowedDisplayNames
+       : new Set(allowedDisplayNames);
+   return allProblems
+     .filter((item) => allowed.has(item.displayName))
+     .map((item) => ({
+       displayName: item.displayName,
+       answer: item.answer,
+       latex: item.problem(),
+     }));
+ }
+
+ /**
+  * Up to `count` quiz rows from types matching `allowedDisplayNames`.
+  * If count ≤ pool size: sample without replacement (random subset). If count > pool size: sample with replacement.
+  */
+ export function getSampledProblemQuizData(count, allowedDisplayNames) {
+   const allowed =
+     allowedDisplayNames instanceof Set
+       ? allowedDisplayNames
+       : new Set(allowedDisplayNames);
+   const pool = allProblems.filter((item) => allowed.has(item.displayName));
+   const n = Math.max(0, Math.floor(Number(count)));
+   if (n === 0 || pool.length === 0) return [];
+
+   const rows = [];
+   if (n <= pool.length) {
+     const shuffled = shuffle([...pool]);
+     for (let i = 0; i < n; i++) {
+       const item = shuffled[i];
+       rows.push({
+         displayName: item.displayName,
+         answer: item.answer,
+         latex: item.problem(),
+       });
+     }
+   } else {
+     for (let i = 0; i < n; i++) {
+       const item = pool[Math.floor(Math.random() * pool.length)];
+       rows.push({
+         displayName: item.displayName,
+         answer: item.answer,
+         latex: item.problem(),
+       });
+     }
+   }
+   return shuffle(rows);
+ }
+
+ /** For quiz: each item has a problem generator and whether the simplification is correct (true) or not (false). */
+ const quizProblems = [
+   { problem: () => multiplyInTrue(), answer: true },
+   { problem: () => multiplyInRootTrue(), answer: true },
+   { problem: () => multiplyInRootFalse(), answer: false },
+   { problem: () => multiplyIn2True(), answer: true },
+   { problem: () => multiplyIn3True(), answer: true },
+   { problem: () => multiplyIn3True("+"), answer: true },
+   { problem: () => multiplyInRoot3True(), answer: true },
+   { problem: () => multiplyInRoot3True("+"), answer: true },
+   { problem: () => multiplyIn2False(), answer: false },
+   { problem: () => multiplyInRoot2False(), answer: false },
+   { problem: () => multiplyInFalse(), answer: false },
+   { problem: () => cancelThingsFalse(), answer: false },
+   { problem: () => cancelThingsFalse2(), answer: false },
+   { problem: () => splitApartFalse(), answer: false },
+   { problem: () => splitApartFalse2(), answer: false },
+   { problem: () => splitApartTrue(), answer: true },
+   { problem: () => moveItFalse(), answer: false },
+ ];
+
+ /** Returns one random quiz problem: { latex: string, answer: boolean }. */
+ export function getRandomQuizProblem() {
+   const item = quizProblems[Math.floor(Math.random() * quizProblems.length)];
+   return { latex: item.problem(), answer: item.answer };
+ }
+
+ /** Number of problem types (for initializing per-type stats). */
+ export function getQuizProblemCount() {
+   return quizProblems.length;
+ }
+
+ /**
+  * Returns one quiz problem only from types you haven't gotten right yet.
+  * Once you get a type right, it won't appear again until every other type has been
+  * gotten right (then stats are effectively reset for a new round).
+  * stats: array of length getQuizProblemCount(), each { correct, wrong }.
+  * Among types with correct === 0, weights by (wrong + 1) so missed types appear more.
+  * Returns { latex, answer, problemTypeIndex } or null if all types cleared (caller should reset stats).
+  */
+ export function getWeightedRandomQuizProblem(stats) {
+   const eligible = quizProblems
+     .map((_, i) => i)
+     .filter((i) => stats[i] && stats[i].correct === 0);
+   if (eligible.length === 0) return null;
+   const weights = eligible.map((i) => (stats[i].wrong + 1));
+   const total = weights.reduce((a, b) => a + b, 0);
+   let r = Math.random() * total;
+   let chosen = 0;
+   for (; chosen < eligible.length; chosen++) {
+     r -= weights[chosen];
+     if (r <= 0) break;
+   }
+   chosen = Math.min(chosen, eligible.length - 1);
+   const idx = eligible[chosen];
+   const item = quizProblems[idx];
+   return {
+     latex: item.problem(),
+     answer: item.answer,
+     problemTypeIndex: idx,
+   };
+ }

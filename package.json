@@ -1,0 +1,8 @@
+{
+  "name": "expression-library-tester",
+  "private": true,
+  "description": "Standalone tester for problem_generator + Expr (KaTeX quiz UI)",
+  "scripts": {
+    "serve": "npx serve ."
+  }
+}

@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Expression library tester — quiz</title>
+    <link
+      rel="stylesheet"
+      href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css"
+      crossorigin="anonymous"
+    />
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        margin: 0;
+        padding: 16px 20px 48px;
+        padding-top: 52px;
+        line-height: 1.45;
+        color: #1a1a1a;
+      }
+      .page-main {
+        max-width: 100%;
+      }
+      h1 {
+        font-size: 1.35rem;
+        font-weight: 600;
+        margin: 0 0 16px;
+      }
+      #questionsContainer {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 14px;
+        align-items: start;
+      }
+      @media (max-width: 960px) {
+        #questionsContainer {
+          grid-template-columns: repeat(2, 1fr);
+        }
+      }
+      @media (max-width: 640px) {
+        #questionsContainer {
+          grid-template-columns: 1fr;
+        }
+      }
+      .quiz-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+        margin-bottom: 20px;
+      }
+      .quiz-actions button {
+        font-size: 1rem;
+        padding: 8px 16px;
+        cursor: pointer;
+      }
+      .quiz-count-label {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 0.95rem;
+        font-weight: 500;
+        margin-right: 4px;
+      }
+      .quiz-count-label input {
+        width: 4.5rem;
+        padding: 6px 8px;
+        font-size: 1rem;
+        border: 1px solid #bbb;
+        border-radius: 6px;
+      }
+      .quiz-question {
+        border: 1px solid #ddd;
+        border-radius: 8px;
+        padding: 14px 16px;
+        background: #fafafa;
+        line-height: normal;
+        min-width: 0;
+      }
+      .quiz-question.graded {
+        background: #fff;
+      }
+      .quiz-question.graded.correct {
+        border-color: #2e7d32;
+        background: #f1f8f1;
+      }
+      .quiz-question.graded.incorrect {
+        border-color: #c62828;
+        background: #fdf5f5;
+      }
+      .quiz-label {
+        font-weight: 600;
+        margin-bottom: 8px;
+      }
+      .quiz-label .display-name {
+        font-weight: 500;
+        color: #333;
+      }
+      .quiz-math {
+        margin: 10px 0 12px;
+        overflow-x: auto;
+      }
+      .quiz-math .katex-display {
+        margin: 0.35em 0;
+        text-align: left;
+      }
+      .quiz-choices {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      .quiz-choices button {
+        min-width: 88px;
+        padding: 8px 14px;
+        font-size: 0.95rem;
+        cursor: pointer;
+        border: 1px solid #bbb;
+        border-radius: 6px;
+        background: #fff;
+      }
+      .quiz-choices button:hover:not(:disabled) {
+        background: #f0f0f0;
+      }
+      .quiz-choices button.selected {
+        border-color: #1565c0;
+        background: #e3f2fd;
+        font-weight: 600;
+      }
+      .quiz-choices button:disabled {
+        cursor: default;
+        opacity: 0.85;
+      }
+      .quiz-feedback {
+        margin-top: 10px;
+        font-size: 0.9rem;
+        display: none;
+      }
+      .quiz-question.graded .quiz-feedback {
+        display: block;
+      }
+      .quiz-feedback.ok {
+        color: #1b5e20;
+      }
+      .quiz-feedback.bad {
+        color: #b71c1c;
+      }
+      #results {
+        display: none;
+        margin-top: 24px;
+        padding: 16px 18px;
+        border-radius: 8px;
+        border: 1px solid #ccc;
+        background: #f5f5f5;
+      }
+      #results.visible {
+        display: block;
+      }
+      #results h2 {
+        margin: 0 0 10px;
+        font-size: 1.15rem;
+      }
+      #results-summary {
+        font-size: 1.05rem;
+        margin-bottom: 12px;
+      }
+      #results-detail {
+        margin: 0;
+        padding-left: 1.2rem;
+        font-size: 0.95rem;
+      }
+      #results-detail li {
+        margin: 4px 0;
+      }
+      /* Top filter: horizontal tab, panel drops down */
+      .filter-dock {
+        position: fixed;
+        top: 0;
+        right: 0;
+        left: 0;
+        z-index: 200;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        pointer-events: none;
+      }
+      .filter-dock > * {
+        pointer-events: auto;
+      }
+      .filter-dock__tab {
+        box-sizing: border-box;
+        width: min(300px, calc(100vw - 16px));
+        margin: 0 8px 0 0;
+        padding: 10px 14px;
+        border: 1px solid #bbb;
+        border-top: none;
+        border-radius: 0 0 8px 8px;
+        background: #e8e8e8;
+        cursor: pointer;
+        font-size: 0.85rem;
+        font-weight: 600;
+        color: #333;
+        text-align: center;
+      }
+      .filter-dock__tab::after {
+        content: " \25bc";
+        font-size: 0.65em;
+        opacity: 0.85;
+      }
+      .filter-dock.open .filter-dock__tab::after {
+        content: " \25b2";
+      }
+      .filter-dock__tab:hover {
+        background: #ddd;
+      }
+      .filter-dock.open .filter-dock__tab {
+        background: #d0d8e8;
+      }
+      .filter-dock__panel {
+        box-sizing: border-box;
+        width: min(300px, calc(100vw - 16px));
+        margin-right: 8px;
+        max-height: 0;
+        overflow: hidden;
+        padding: 0 14px;
+        background: #fff;
+        border: 1px solid #ccc;
+        border-top: none;
+        border-radius: 0 0 8px 8px;
+        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.12);
+        transition: max-height 0.28s ease, padding 0.28s ease;
+      }
+      .filter-dock.open .filter-dock__panel {
+        max-height: min(70vh, 420px);
+        overflow-y: auto;
+        padding: 14px 14px 18px;
+      }
+      .filter-dock__panel h3 {
+        margin: 0 0 6px;
+        font-size: 1rem;
+        font-weight: 600;
+      }
+      .filter-dock__hint {
+        margin: 0 0 12px;
+        font-size: 0.82rem;
+        color: #555;
+      }
+      .filter-dock__list {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+      .filter-dock__row {
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+        font-size: 0.9rem;
+        line-height: 1.35;
+      }
+      .filter-dock__row input {
+        margin-top: 0.2em;
+        flex-shrink: 0;
+      }
+      .quiz-empty {
+        grid-column: 1 / -1;
+        padding: 20px;
+        border: 1px dashed #aaa;
+        border-radius: 8px;
+        color: #555;
+        font-size: 0.95rem;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="page-main">
+      <h1>True / false — is the simplification valid?</h1>
+      <div class="quiz-actions">
+        <label class="quiz-count-label" for="questionCount">
+          Number questions
+          <input
+            type="number"
+            id="questionCount"
+            name="questionCount"
+            min="1"
+            max="100"
+            value="5"
+          />
+        </label>
+        <button type="button" id="submitQuiz">Submit answers</button>
+        <button type="button" id="makeNewSet">Make new set</button>
+        <button type="button" id="newQuiz" style="display: none">
+          New quiz (reshuffle &amp; new problems)
+        </button>
+      </div>
+      <div id="questionsContainer"></div>
+      <div id="results" aria-live="polite">
+        <h2>Results</h2>
+        <div id="results-summary"></div>
+        <ul id="results-detail"></ul>
+      </div>
+    </main>
+
+    <div class="filter-dock" id="filterDock" aria-label="Problem type filters">
+      <button
+        type="button"
+        class="filter-dock__tab"
+        id="filterToggle"
+        aria-expanded="false"
+        aria-controls="filterPanel"
+      >
+        Problem types
+      </button>
+      <aside class="filter-dock__panel" id="filterPanel" aria-hidden="true">
+        <h3>Problem types</h3>
+        <p class="filter-dock__hint">
+          Checked names are included in the quiz. Changing filters rebuilds the page.
+        </p>
+        <div class="filter-dock__list" id="filterCheckboxes"></div>
+      </aside>
+    </div>
+
+    <script
+      src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"
+      crossorigin="anonymous"
+    ></script>
+    <script type="module">
+      import {
+        getUniqueQuizDisplayNames,
+        getSampledProblemQuizData,
+      } from "./src/problem_generator.js";
+
+      let rows = [];
+      let graded = false;
+      /** @type {Set<string>} */
+      let allowedDisplayNames = new Set(getUniqueQuizDisplayNames());
+
+      const filterDock = document.getElementById("filterDock");
+      const filterToggle = document.getElementById("filterToggle");
+      const filterPanel = document.getElementById("filterPanel");
+      const filterCheckboxes = document.getElementById("filterCheckboxes");
+
+      function buildFilterUi() {
+        filterCheckboxes.innerHTML = "";
+        for (const name of getUniqueQuizDisplayNames()) {
+          const row = document.createElement("label");
+          row.className = "filter-dock__row";
+          const cb = document.createElement("input");
+          cb.type = "checkbox";
+          cb.checked = allowedDisplayNames.has(name);
+          cb.dataset.displayName = name;
+          const span = document.createElement("span");
+          span.textContent = name;
+          row.appendChild(cb);
+          row.appendChild(span);
+          cb.addEventListener("change", () => {
+            if (cb.checked) allowedDisplayNames.add(name);
+            else allowedDisplayNames.delete(name);
+            renderQuiz();
+          });
+          filterCheckboxes.appendChild(row);
+        }
+      }
+
+      function setFilterOpen(open) {
+        filterDock.classList.toggle("open", open);
+        filterToggle.setAttribute("aria-expanded", String(open));
+        filterPanel.setAttribute("aria-hidden", String(!open));
+      }
+
+      filterToggle.addEventListener("click", () => {
+        setFilterOpen(!filterDock.classList.contains("open"));
+      });
+
+      document.addEventListener("click", (e) => {
+        if (!filterDock.classList.contains("open")) return;
+        if (filterDock.contains(e.target)) return;
+        setFilterOpen(false);
+      });
+
+      function readQuestionCount() {
+        const raw = document.getElementById("questionCount").value;
+        let n = parseInt(raw, 10);
+        if (!Number.isFinite(n) || n < 1) n = 5;
+        if (n > 100) n = 100;
+        return n;
+      }
+
+      function renderQuiz() {
+        graded = false;
+        const container = document.getElementById("questionsContainer");
+        container.innerHTML = "";
+        document.getElementById("results").classList.remove("visible");
+        document.getElementById("submitQuiz").style.display = "";
+        document.getElementById("makeNewSet").style.display = "";
+        document.getElementById("newQuiz").style.display = "none";
+
+        const count = readQuestionCount();
+        const data = getSampledProblemQuizData(count, allowedDisplayNames);
+        if (data.length === 0) {
+          const empty = document.createElement("div");
+          empty.className = "quiz-empty";
+          empty.textContent =
+            "No problem types selected. Turn on at least one checkbox under “Problem types” at the top.";
+          container.appendChild(empty);
+          document.getElementById("submitQuiz").disabled = true;
+          rows = [];
+          return;
+        }
+        document.getElementById("submitQuiz").disabled = false;
+
+        rows = data;
+
+        rows.forEach((row, i) => {
+          const wrap = document.createElement("div");
+          wrap.className = "quiz-question";
+          wrap.dataset.index = String(i);
+
+          const label = document.createElement("div");
+          label.className = "quiz-label";
+          label.innerHTML = `<span>${i + 1}.</span> <span class="display-name"></span>`;
+          label.querySelector(".display-name").textContent = row.displayName;
+          wrap.appendChild(label);
+
+          const mathWrap = document.createElement("div");
+          mathWrap.className = "quiz-math";
+          const mathInner = document.createElement("div");
+          mathWrap.appendChild(mathInner);
+          wrap.appendChild(mathWrap);
+          katex.render(row.latex, mathInner, {
+            displayMode: true,
+            throwOnError: false,
+          });
+
+          const choices = document.createElement("div");
+          choices.className = "quiz-choices";
+          for (const value of [true, false]) {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.dataset.value = String(value);
+            btn.textContent = value ? "True" : "False";
+            btn.addEventListener("click", () => {
+              if (graded) return;
+              choices.querySelectorAll("button").forEach((b) =>
+                b.classList.remove("selected")
+              );
+              btn.classList.add("selected");
+              wrap.userAnswer = value;
+            });
+            choices.appendChild(btn);
+          }
+          wrap.appendChild(choices);
+
+          const feedback = document.createElement("div");
+          feedback.className = "quiz-feedback";
+          wrap.appendChild(feedback);
+
+          wrap.userAnswer = undefined;
+          container.appendChild(wrap);
+        });
+      }
+
+      function gradeQuiz() {
+        if (graded) return;
+        const questions = document.querySelectorAll(".quiz-question");
+        let correct = 0;
+        const misses = [];
+
+        questions.forEach((wrap, i) => {
+          const row = rows[i];
+          const chosen = wrap.userAnswer;
+          const feedback = wrap.querySelector(".quiz-feedback");
+          const buttons = wrap.querySelectorAll(".quiz-choices button");
+
+          if (chosen === undefined) {
+            feedback.className = "quiz-feedback bad";
+            feedback.textContent = "No answer selected — counted as wrong.";
+            wrap.classList.add("graded", "incorrect");
+            misses.push({
+              displayName: row.displayName,
+              reason: "unanswered",
+              correct: row.answer,
+            });
+            buttons.forEach((b) => {
+              b.disabled = true;
+              b.classList.remove("selected");
+              const v = b.dataset.value === "true";
+              if (v === row.answer) b.classList.add("selected");
+            });
+            return;
+          }
+
+          const ok = chosen === row.answer;
+          if (ok) correct++;
+          else {
+            misses.push({
+              displayName: row.displayName,
+              reason: "wrong",
+              correct: row.answer,
+              yours: chosen,
+            });
+          }
+
+          wrap.classList.add("graded", ok ? "correct" : "incorrect");
+          feedback.className = "quiz-feedback " + (ok ? "ok" : "bad");
+          feedback.textContent = ok
+            ? "Correct."
+            : `Incorrect. The answer is ${row.answer ? "true" : "false"}.`;
+
+          buttons.forEach((b) => {
+            b.disabled = true;
+            b.classList.remove("selected");
+            const v = b.dataset.value === "true";
+            if (v === row.answer) b.classList.add("selected");
+          });
+        });
+
+        graded = true;
+        document.getElementById("submitQuiz").style.display = "none";
+        document.getElementById("makeNewSet").style.display = "none";
+        document.getElementById("newQuiz").style.display = "";
+
+        const total = rows.length;
+        const summary = document.getElementById("results-summary");
+        summary.textContent = `Score: ${correct} / ${total} correct.`;
+
+        const detail = document.getElementById("results-detail");
+        detail.innerHTML = "";
+        if (misses.length === 0) {
+          const li = document.createElement("li");
+          li.textContent = "Every question answered correctly.";
+          detail.appendChild(li);
+        } else {
+          for (const m of misses) {
+            const li = document.createElement("li");
+            if (m.reason === "unanswered") {
+              li.textContent = `${m.displayName}: no answer (correct was ${m.correct ? "true" : "false"}).`;
+            } else {
+              li.textContent = `${m.displayName}: you chose ${m.yours ? "true" : "false"}, correct is ${m.correct ? "true" : "false"}.`;
+            }
+            detail.appendChild(li);
+          }
+        }
+        document.getElementById("results").classList.add("visible");
+      }
+
+      document.getElementById("submitQuiz").addEventListener("click", gradeQuiz);
+      document.getElementById("makeNewSet").addEventListener("click", renderQuiz);
+      document.getElementById("newQuiz").addEventListener("click", renderQuiz);
+
+      buildFilterUi();
+      renderQuiz();
+    </script>
+  </body>
+</html>
