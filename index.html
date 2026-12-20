@@ -96,8 +96,8 @@
         font-weight: 500;
         color: #333;
       }
-      .quiz-prompt {
-        font-size: 0.95rem;
+      .quiz-label .quiz-prompt {
+        font-weight: 400;
         color: #444;
       }
       .quiz-math {
@@ -521,14 +521,10 @@
 
           const label = document.createElement("div");
           label.className = "quiz-label";
-          label.innerHTML = `<span>${i + 1}.</span> <span class="display-name"></span>`;
-          label.querySelector(".display-name").textContent = row.displayName;
+          // e.g. "1. [fractions in fractions] Is the simplification valid?"
+          label.innerHTML = `<span>${i + 1}.</span> <span class="display-name"></span> <span class="quiz-prompt">Is the simplification valid?</span>`;
+          label.querySelector(".display-name").textContent = `[${row.displayName}]`;
           wrap.appendChild(label);
-
-          const prompt = document.createElement("div");
-          prompt.className = "quiz-prompt";
-          prompt.textContent = "Is the simplification valid?";
-          wrap.appendChild(prompt);
 
           const mathWrap = document.createElement("div");
           mathWrap.className = "quiz-math";
