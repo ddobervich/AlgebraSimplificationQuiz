@@ -366,6 +366,112 @@ function cancelThingsFalse2() {
   );
 }
 
+// `count` monomials like x^3y^2 that share no variables with each other.
+function distinctMonomials(count, minVars = 1, maxVars = 2) {
+  const names = Expr.randomVarNames(Expr.varNames.length);
+  let next = 0;
+  return Array.from({ length: count }, () => {
+    const numVars = randomInt(minVars, maxVars);
+    const vars = names.slice(next, next + numVars);
+    next += numVars;
+    return new Expr(vars.map((v) => new Expr(v).pow(randomInt(1, 5))).join(""));
+  });
+}
+
+// Product of two factors in random order.
+function shuffledProduct(a, b) {
+  return Math.random() < 0.5 ? a.times(b) : b.times(a);
+}
+
+// A / (A·B) --> 1 / B
+function cancelWholeNumeratorTrue() {
+  const [A, B] = distinctMonomials(2);
+  const expr1 = A.over(shuffledProduct(A, B));
+  const expr2 = new Expr("1").over(B);
+  return expr1.toString() + "\\quad \\longrightarrow \\quad" + expr2.toString();
+}
+
+// (A·B) / (A·C) --> B / C
+function cancelCommonFactorTrue() {
+  const [A, B, C] = distinctMonomials(3);
+  const expr1 = shuffledProduct(A, B).over(shuffledProduct(A, C));
+  const expr2 = B.over(C);
+  return expr1.toString() + "\\quad \\longrightarrow \\quad" + expr2.toString();
+}
+
+// (A + B)·C / ((A + B)·D) --> C / D
+function cancelCommonSumFactorTrue() {
+  const [A, B, C, D] = distinctMonomials(4);
+  const S = A.plus(B);
+  const expr1 = shuffledProduct(S, C).over(shuffledProduct(S, D));
+  const expr2 = C.over(D);
+  return expr1.toString() + "\\quad \\longrightarrow \\quad" + expr2.toString();
+}
+
+// (A·B + A·C) / A --> B + C
+function cancelFactorFromEveryTermTrue() {
+  const [A, B, C] = distinctMonomials(3);
+  const expr1 = A.times(B).plus(A.times(C)).over(A);
+  const expr2 = B.plus(C);
+  return expr1.toString() + "\\quad \\longrightarrow \\quad " + expr2.toString();
+}
+
+// x^5 y^2 / (x^3 y^4) --> x^2 / y^2
+function cancelPowersTrue() {
+  const vars = Expr.randomVarNames(randomInt(2, 3));
+  const numerExps = vars.map(() => randomInt(1, 9));
+  const denomExps = numerExps.map((m) => {
+    for (;;) {
+      const n = randomInt(1, 9);
+      if (n !== m) return n;
+    }
+  });
+
+  const numer = vars.map((v, i) => new Expr(v).pow(numerExps[i])).join("");
+  const denom = vars.map((v, i) => new Expr(v).pow(denomExps[i])).join("");
+  const expr1 = Expr.frac(numer, denom);
+
+  const topLeft = [];
+  const bottomLeft = [];
+  vars.forEach((v, i) => {
+    const diff = numerExps[i] - denomExps[i];
+    if (diff > 0) topLeft.push(new Expr(v).pow(diff));
+    else bottomLeft.push(new Expr(v).pow(-diff));
+  });
+  const top = topLeft.length ? topLeft.join("") : "1";
+  const expr2 = bottomLeft.length ? Expr.frac(top, bottomLeft.join("")) : new Expr(top);
+
+  return expr1.toString() + "\\quad \\longrightarrow \\quad " + expr2.toString();
+}
+
+// (A·B + C) / A --> B + C  (A is only a factor of one term)
+function cancelFromOneTermFalse() {
+  const [A, B, C] = distinctMonomials(3);
+  const AB = A.times(B);
+  const abFirst = Math.random() < 0.5;
+  const expr1 = (abFirst ? AB.plus(C) : C.plus(AB)).over(A);
+  const expr2 = abFirst ? B.plus(C) : C.plus(B);
+  return expr1.toString() + "\\quad \\longrightarrow \\quad " + expr2.toString();
+}
+
+// (A + B) / (A + C) --> B / C
+function cancelMatchingTermsFalse() {
+  const [A, B, C] = distinctMonomials(3);
+  const numer = Math.random() < 0.5 ? A.plus(B) : B.plus(A);
+  const denom = Math.random() < 0.5 ? A.plus(C) : C.plus(A);
+  const expr1 = numer.over(denom);
+  const expr2 = B.over(C);
+  return expr1.toString() + "\\quad \\longrightarrow \\quad" + expr2.toString();
+}
+
+// (A + B) / A --> B
+function cancelTermOverItselfFalse() {
+  const [A, B] = distinctMonomials(2);
+  const numer = Math.random() < 0.5 ? A.plus(B) : B.plus(A);
+  const expr1 = numer.over(A);
+  return expr1.toString() + "\\quad \\longrightarrow \\quad " + B.toString();
+}
+
 function splitApartFalse() {
   const expressions = [
     Expr.smallExpr(randomInt(1, 1)),
@@ -495,6 +601,46 @@ const allProblems = [
   },
   {
     problem: () => cancelThingsFalse2(),
+    answer: false,
+    displayName: "cancel things"
+  },
+  {
+    problem: () => cancelWholeNumeratorTrue(),
+    answer: true,
+    displayName: "cancel things"
+  },
+  {
+    problem: () => cancelCommonFactorTrue(),
+    answer: true,
+    displayName: "cancel things"
+  },
+  {
+    problem: () => cancelCommonSumFactorTrue(),
+    answer: true,
+    displayName: "cancel things"
+  },
+  {
+    problem: () => cancelFactorFromEveryTermTrue(),
+    answer: true,
+    displayName: "cancel things"
+  },
+  {
+    problem: () => cancelPowersTrue(),
+    answer: true,
+    displayName: "cancel things"
+  },
+  {
+    problem: () => cancelFromOneTermFalse(),
+    answer: false,
+    displayName: "cancel things"
+  },
+  {
+    problem: () => cancelMatchingTermsFalse(),
+    answer: false,
+    displayName: "cancel things"
+  },
+  {
+    problem: () => cancelTermOverItselfFalse(),
     answer: false,
     displayName: "cancel things"
   },
