@@ -46,8 +46,8 @@ function multiplyInTrue() {
     expr1.toString() +
     "\\quad \\longrightarrow \\quad " +
     expr2.toString();
-  
-  return result;
+
+  return { latex: result, explanation: explainPowerOfProduct(vars, exponents, pow) };
 }
 
 // root of (a^b * c^d)
@@ -72,11 +72,10 @@ function multiplyInRootTrue() {
   const expr1 = new Expr(out.join(" \\cdot ")).root(pow);
   const expr2 = out2.join(" \\cdot ");
 
-  return (
-    expr1.toString() +
-    "\\quad \\longrightarrow \\quad " +
-    expr2.toString()
-  );
+  return {
+    latex: expr1.toString() + "\\quad \\longrightarrow \\quad " + expr2.toString(),
+    explanation: explainRootOfProduct(vars, exponents, pow),
+  };
 }
 
 // root of (a^b * c^d)
@@ -101,11 +100,10 @@ function multiplyInRootFalse() {
   const expr1 = new Expr(out.join(" + ")).root(pow);
   const expr2 = out2.join(" + ");
 
-  return (
-    expr1.toString() +
-    "\\quad \\longrightarrow \\quad " +
-    expr2.toString()
-  );
+  return {
+    latex: expr1.toString() + "\\quad \\longrightarrow \\quad " + expr2.toString(),
+    explanation: explainRootOfSum(pow),
+  };
 }
 
 // (a^b / c^d)^e
@@ -175,9 +173,10 @@ function multiplyIn3True(joinBy = "*") {
     new Expr(denomTerms.join(joinBy)).paren().pow(expon)
   );
 
-  return (
-    expr1.toString() + "\\quad \\longrightarrow \\quad" + expr2.toString()
-  );
+  return {
+    latex: expr1.toString() + "\\quad \\longrightarrow \\quad" + expr2.toString(),
+    explanation: explainPowerOfFraction(numerTerms.join(joinBy), denomTerms.join(joinBy), expon),
+  };
 }
 
 function multiplyInRoot3True(joinBy = "*") {
@@ -207,9 +206,10 @@ function multiplyInRoot3True(joinBy = "*") {
     new Expr(denomTerms.join(joinBy)).root(expon)
   );
 
-  return (
-    expr1.toString() + "\\quad \\longrightarrow \\quad" + expr2.toString()
-  );
+  return {
+    latex: expr1.toString() + "\\quad \\longrightarrow \\quad" + expr2.toString(),
+    explanation: explainRootOfFraction(numerTerms.join(joinBy), denomTerms.join(joinBy), expon),
+  };
 }
 
 function multiplyIn2False() {
@@ -299,7 +299,97 @@ function multiplyInFalse() {
   const expr1 = new Expr(out.join(" + ")).paren().pow(pow);
   const expr2 = out2.join(" + ");
 
-  return expr1.toString() + "\\quad \\longrightarrow \\quad " + expr2.toString();
+  return {
+    latex: expr1.toString() + "\\quad \\longrightarrow \\quad " + expr2.toString(),
+    explanation: explainPowerOfSum(pow),
+  };
+}
+
+// ----- "multiply in" explanations -----
+
+// Exponent factor in a product like -3 · (-2): negatives after the first get parentheses.
+const expFactor = (n) => (n < 0 ? `\\left(${n}\\right)` : `${n}`);
+// The root symbol for an n-th root: \sqrt{...} for n = 2, \sqrt[n]{...} otherwise.
+const rootOf = (n, s) => (n === 2 ? `\\sqrt{${s}}` : `\\sqrt[${n}]{${s}}`);
+
+// Each variable's power x^a in its own color.
+function coloredPowers(vars, exponents) {
+  return vars.map((v, i) => `\\textcolor{${BLOCK_COLORS[i]}}{${new Expr(v).pow(exponents[i])}}`);
+}
+
+// (x^a · y^b)^p = (x^a)^p · (y^b)^p = x^{a·p} · y^{b·p}
+function explainPowerOfProduct(vars, exponents, p) {
+  const terms = coloredPowers(vars, exponents);
+  const multiplied = vars.map((v, i) => `\\textcolor{${BLOCK_COLORS[i]}}{{${v}}^{${exponents[i]} \\cdot ${expFactor(p)}}}`);
+  const results = vars.map((v, i) => `\\textcolor{${BLOCK_COLORS[i]}}{${new Expr(v).pow(exponents[i] * p)}}`);
+  return [
+    "A power applies to every factor of a product, and a power of a power multiplies the exponents:",
+    `$$${group(times(...terms))}^{${p}} = ${times(...terms.map((t) => `${group(t)}^{${p}}`))} = ${times(...multiplied)} = ${times(...results)}$$`,
+  ];
+}
+
+// ⁿ√(x^a · y^b) = (x^a · y^b)^{1/n} = (x^a)^{1/n} · (y^b)^{1/n} = ⁿ√(x^a) · ⁿ√(y^b)
+function explainRootOfProduct(vars, exponents, n) {
+  const terms = coloredPowers(vars, exponents);
+  const oneOverN = frac(1, n);
+  return [
+    `A root is a power, $${rootOf(n, "X")} = X^{${oneOverN}}$, so it applies to every factor of a product:`,
+    `$$${rootOf(n, times(...terms))} = ${group(times(...terms))}^{${oneOverN}} = ${times(...terms.map((t) => `${group(t)}^{${oneOverN}}`))} = ${times(...terms.map((t) => rootOf(n, t)))}$$`,
+  ];
+}
+
+// (x^a + y^b)^p: a power does not apply to each term of a sum.
+function explainPowerOfSum(p) {
+  const value = p > 0 ? `${2 ** p}` : frac(1, 2 ** -p);
+  return [
+    "A power applies to every factor of a product, but not to each term of a sum.",
+    `For example, $${group("1 + 1")}^{${p}} = 2^{${p}} = ${value}$, but $1^{${p}} + 1^{${p}} = 2$.`,
+  ];
+}
+
+// ⁿ√(x^a + y^b): a root does not apply to each term of a sum.
+function explainRootOfSum(n) {
+  const example =
+    n === 2
+      ? `$\\sqrt{9 + 16} = \\sqrt{25} = 5$, but $\\sqrt{9} + \\sqrt{16} = 3 + 4 = 7$`
+      : `$${rootOf(n, "1 + 1")} = ${rootOf(n, "2")}$, but $${rootOf(n, "1")} + ${rootOf(n, "1")} = 2$`;
+  return [
+    "A root applies to every factor of a product, but not to each term of a sum.",
+    `For example, ${example}.`,
+  ];
+}
+
+// Spaces around "+" so colorBlocks recognizes a sum and groups it.
+const spacedSum = (s) => s.replace(/\s*\+\s*/g, " + ");
+
+// A colored block raised to a power, with parentheses so the power clearly covers the whole block.
+function powerOfBlock(colored, p) {
+  const grouped = colored.includes("\\left(") || !colored.includes("^") ? colored : group(colored);
+  return `${grouped}^{${p}}`;
+}
+
+// (N/D)^p = (N · 1/D)^p = N^p · (1/D)^p = N^p / D^p
+function explainPowerOfFraction(numer, denom, p) {
+  const [n, d] = colorBlocks(spacedSum(numer), spacedSum(denom));
+  const note = /\+/.test(numer)
+    ? " This works even when the top or bottom is a sum, because each one stays together as a single group."
+    : "";
+  return [
+    `A fraction is a product (the top times 1 over the bottom), so the power applies to the whole top and the whole bottom.${note}`,
+    `$$${group(frac(n, d))}^{${p}} = ${group(times(n, frac(1, d)))}^{${p}} = ${times(powerOfBlock(n, p), `${group(frac(1, d))}^{${p}}`)} = ${frac(powerOfBlock(n, p), powerOfBlock(d, p))}$$`,
+  ];
+}
+
+// ⁿ√(N/D) = ⁿ√(N · 1/D) = ⁿ√N · 1/ⁿ√D = ⁿ√N / ⁿ√D
+function explainRootOfFraction(numer, denom, root) {
+  const [n, d] = colorBlocks(spacedSum(numer), spacedSum(denom));
+  const note = /\+/.test(numer)
+    ? " This works even when the top or bottom is a sum, because each one stays together as a single group."
+    : "";
+  return [
+    `A fraction is a product (the top times 1 over the bottom), so the root applies to the whole top and the whole bottom.${note}`,
+    `$$${rootOf(root, frac(n, d))} = ${rootOf(root, times(n, frac(1, d)))} = ${times(rootOf(root, n), frac(1, rootOf(root, d)))} = ${frac(rootOf(root, n), rootOf(root, d))}$$`,
+  ];
 }
 
 function moveDownTrue(joinBy = "*") {
@@ -382,11 +472,6 @@ function distinctMonomials(count, minVars = 1, maxVars = 2) {
     next += numVars;
     return new Expr(vars.map((v) => new Expr(v).pow(randomInt(1, 5))).join(""));
   });
-}
-
-// Product of two factors in random order.
-function shuffledProduct(a, b) {
-  return Math.random() < 0.5 ? a.times(b) : b.times(a);
 }
 
 const coinFlip = () => Math.random() < 0.5;
@@ -613,6 +698,7 @@ function explainCancelTermOverItself(A, B, aFirst) {
   ];
 }
 
+// C / (A + B) --> C/A + C/B
 function splitApartFalse() {
   const expressions = [
     Expr.smallExpr(randomInt(1, 1)),
@@ -627,11 +713,13 @@ function splitApartFalse() {
     .over(expressions[0])
     .plus(numer.copy().over(expressions[1]));
 
-  return (
-    expr1.toString() + "\\quad \\longrightarrow \\quad" + expr2.toString()
-  );
+  return {
+    latex: expr1.toString() + "\\quad \\longrightarrow \\quad" + expr2.toString(),
+    explanation: explainSumOnBottom(expressions[0], expressions[1], numer),
+  };
 }
 
+// C / (A·B) --> C/A · C/B
 function splitApartFalse2() {
   const expressions = [
     Expr.smallExpr(randomInt(1, 1)),
@@ -646,11 +734,13 @@ function splitApartFalse2() {
     .over(expressions[0])
     .times(numer.copy().over(expressions[1]));
 
-  return (
-    expr1.toString() + "\\quad \\longrightarrow \\quad" + expr2.toString()
-  );
+  return {
+    latex: expr1.toString() + "\\quad \\longrightarrow \\quad" + expr2.toString(),
+    explanation: explainSplitProductDenominator(expressions[0], expressions[1], numer, true, true),
+  };
 }
 
+// (A + B) / C --> A/C + B/C
 function splitApartTrue() {
   const expressions = [Expr.smallExpr(1), Expr.smallExpr(1)];
 
@@ -664,9 +754,10 @@ function splitApartTrue() {
     .over(denom.copy())
     .plus(expressions[1].over(denom.copy()));
 
-  return (
-    expr1.toString() + "\\quad \\longrightarrow \\quad" + expr2.toString()
-  );
+  return {
+    latex: expr1.toString() + "\\quad \\longrightarrow \\quad" + expr2.toString(),
+    explanation: explainSplitSumOnTop(expressions[0], expressions[1], denom),
+  };
 }
 
 // Sum of two terms in random order.
@@ -677,26 +768,47 @@ function shuffledSum(a, b) {
 // (A·B) / (C·D) --> A/C · B/D  (any pairing of top and bottom factors)
 function splitProductFractionTrue() {
   const [A, B, C, D] = distinctMonomials(4, 1, 1);
-  const expr1 = shuffledProduct(A, B).over(shuffledProduct(C, D));
-  const [bottom1, bottom2] = Math.random() < 0.5 ? [C, D] : [D, C];
-  const expr2 = shuffledProduct(A.over(bottom1), B.over(bottom2));
-  return expr1.toString() + "\\quad \\longrightarrow \\quad " + expr2.toString();
+  const aFirstTop = coinFlip();
+  const cFirstBottom = coinFlip();
+  const aWithC = coinFlip(); // which bottom factor goes under A
+  const aPieceFirst = coinFlip(); // order of the two fractions in the answer
+  const top = aFirstTop ? A.times(B) : B.times(A);
+  const bottom = cFirstBottom ? C.times(D) : D.times(C);
+  const [underA, underB] = aWithC ? [C, D] : [D, C];
+  const pieceA = A.over(underA);
+  const pieceB = B.over(underB);
+  const expr2 = aPieceFirst ? pieceA.times(pieceB) : pieceB.times(pieceA);
+  return {
+    latex: top.over(bottom).toString() + "\\quad \\longrightarrow \\quad " + expr2.toString(),
+    explanation: explainSplitProductFraction(A, B, C, D, { aFirstTop, cFirstBottom, aWithC, aPieceFirst }),
+  };
 }
 
 // C / (A·B) --> C/A · 1/B
 function splitProductDenominatorTrue() {
   const [A, B, C] = distinctMonomials(3, 1, 1);
-  const expr1 = C.over(shuffledProduct(A, B));
-  const expr2 = shuffledProduct(C.over(A), new Expr("1").over(B));
-  return expr1.toString() + "\\quad \\longrightarrow \\quad " + expr2.toString();
+  const aFirstBottom = coinFlip();
+  const cPieceFirst = coinFlip();
+  const expr1 = C.over(aFirstBottom ? A.times(B) : B.times(A));
+  const pieceC = C.over(A);
+  const pieceOne = new Expr("1").over(B);
+  const expr2 = cPieceFirst ? pieceC.times(pieceOne) : pieceOne.times(pieceC);
+  return {
+    latex: expr1.toString() + "\\quad \\longrightarrow \\quad " + expr2.toString(),
+    explanation: explainSplitProductDenominator(A, B, C, aFirstBottom, cPieceFirst),
+  };
 }
 
 // (A·B) / C --> A · B/C
 function pullFactorOutTrue() {
   const [A, B, C] = distinctMonomials(3, 1, 1);
-  const expr1 = shuffledProduct(A, B).over(C);
+  const aFirstTop = coinFlip();
+  const expr1 = (aFirstTop ? A.times(B) : B.times(A)).over(C);
   const expr2 = A.times(B.over(C));
-  return expr1.toString() + "\\quad \\longrightarrow \\quad " + expr2.toString();
+  return {
+    latex: expr1.toString() + "\\quad \\longrightarrow \\quad " + expr2.toString(),
+    explanation: explainPullFactorOut(A, B, C, aFirstTop),
+  };
 }
 
 // A/C + B/C --> (A + B) / C
@@ -704,7 +816,10 @@ function combineSameDenominatorTrue() {
   const [A, B, C] = distinctMonomials(3, 1, 1);
   const expr1 = A.over(C).plus(B.over(C));
   const expr2 = A.plus(B).over(C);
-  return expr1.toString() + "\\quad \\longrightarrow \\quad " + expr2.toString();
+  return {
+    latex: expr1.toString() + "\\quad \\longrightarrow \\quad " + expr2.toString(),
+    explanation: explainCombineSameDenominator(A, B, C),
+  };
 }
 
 // (A + B) / (C + D) --> A/C + B/D
@@ -712,7 +827,10 @@ function splitSumDenominatorFalse() {
   const [A, B, C, D] = distinctMonomials(4, 1, 1);
   const expr1 = A.plus(B).over(C.plus(D));
   const expr2 = A.over(C).plus(B.over(D));
-  return expr1.toString() + "\\quad \\longrightarrow \\quad " + expr2.toString();
+  return {
+    latex: expr1.toString() + "\\quad \\longrightarrow \\quad " + expr2.toString(),
+    explanation: explainSplitSumOverSum(A, B, C, D),
+  };
 }
 
 // (A·B) / C --> A/C · B/C
@@ -720,7 +838,10 @@ function splitProductNumeratorFalse() {
   const [A, B, C] = distinctMonomials(3, 1, 1);
   const expr1 = A.times(B).over(C);
   const expr2 = A.over(C).times(B.over(C));
-  return expr1.toString() + "\\quad \\longrightarrow \\quad " + expr2.toString();
+  return {
+    latex: expr1.toString() + "\\quad \\longrightarrow \\quad " + expr2.toString(),
+    explanation: explainSplitProductNumerator(A, B, C),
+  };
 }
 
 // (A + B) / C --> A/C + B  (only one term divided)
@@ -728,7 +849,113 @@ function splitOneTermFalse() {
   const [A, B, C] = distinctMonomials(3, 1, 1);
   const expr1 = A.plus(B).over(C);
   const expr2 = shuffledSum(A.over(C), B);
-  return expr1.toString() + "\\quad \\longrightarrow \\quad " + expr2.toString();
+  return {
+    latex: expr1.toString() + "\\quad \\longrightarrow \\quad " + expr2.toString(),
+    explanation: explainSplitSumOnTop(A, B, C),
+  };
+}
+
+// ----- "split apart" explanations -----
+
+const SUM_ON_TOP_SPLITS =
+  "A sum on top can be split: every term gets divided by the whole bottom.";
+const SUM_ON_BOTTOM_DOES_NOT =
+  "A sum on the bottom can't be split into separate fractions.";
+const EACH_FACTOR_ONCE =
+  "A fraction of products splits into a product of fractions, using each factor exactly once, on the level it started on.";
+const OTHER_WAY =
+  "Because the order of multiplication doesn't matter, you could also split it the other way:";
+
+// C / (A + B): nothing to split.
+function explainSumOnBottom(A, B, C) {
+  const [a, b, c] = colorBlocks(A, B, C);
+  return [
+    SUM_ON_BOTTOM_DOES_NOT,
+    `$${frac(c, `${a} + ${b}`)}$ is already fully simplified.`,
+  ];
+}
+
+// (A + B) / C = (A + B)·(1/C) = A/C + B/C
+function explainSplitSumOnTop(A, B, C) {
+  const [a, b, c] = colorBlocks(A, B, C);
+  const oneOverC = group(frac(1, c));
+  return [
+    SUM_ON_TOP_SPLITS,
+    `$$${frac(`${a} + ${b}`, c)} = ${times(group(`${a} + ${b}`), oneOverC)} = ${times(a, oneOverC)} + ${times(b, oneOverC)} = ${frac(a, c)} + ${frac(b, c)}$$`,
+  ];
+}
+
+// (A + B) / (C + D) = A/(C + D) + B/(C + D)
+function explainSplitSumOverSum(A, B, C, D) {
+  const [a, b, c, d] = colorBlocks(A, B, C, D);
+  const bottom = `${c} + ${d}`;
+  return [
+    `${SUM_ON_TOP_SPLITS} ${SUM_ON_BOTTOM_DOES_NOT}`,
+    `$$${frac(`${a} + ${b}`, bottom)} = ${frac(a, bottom)} + ${frac(b, bottom)}$$`,
+  ];
+}
+
+// (A·B) / (C·D) = A/C · B/D in the pairing and order shown.
+function explainSplitProductFraction(A, B, C, D, { aFirstTop, cFirstBottom, aWithC, aPieceFirst }) {
+  const [a, b, c, d] = colorBlocks(A, B, C, D);
+  const [underA, underB] = aWithC ? [c, d] : [d, c];
+  const pieceA = group(frac(a, underA));
+  const pieceB = group(frac(b, underB));
+  const start = frac(ordered(aFirstTop, a, b, "\\cdot"), ordered(cFirstBottom, c, d, "\\cdot"));
+  return [
+    EACH_FACTOR_ONCE,
+    `$$${start} = ${aPieceFirst ? times(pieceA, pieceB) : times(pieceB, pieceA)}$$`,
+    OTHER_WAY,
+    `$$${start} = ${times(group(frac(a, underB)), group(frac(b, underA)))}$$`,
+  ];
+}
+
+// C / (A·B) = C/A · 1/B: C is used once, so the other piece gets a 1 on top.
+function explainSplitProductDenominator(A, B, C, aFirstBottom, cPieceFirst) {
+  const [a, b, c] = colorBlocks(A, B, C);
+  const pieceC = group(frac(c, a));
+  const pieceOne = group(frac(1, b));
+  const start = frac(c, ordered(aFirstBottom, a, b, "\\cdot"));
+  return [
+    `${EACH_FACTOR_ONCE} $${c}$ appears once, so the other piece gets a 1 on top:`,
+    `$$${start} = ${cPieceFirst ? times(pieceC, pieceOne) : times(pieceOne, pieceC)}$$`,
+    OTHER_WAY,
+    `$$${start} = ${times(group(frac(1, a)), group(frac(c, b)))}$$`,
+  ];
+}
+
+// (A·B) / C = A/1 · B/C = A · B/C
+function explainPullFactorOut(A, B, C, aFirstTop) {
+  const [a, b, c] = colorBlocks(A, B, C);
+  const start = frac(ordered(aFirstTop, a, b, "\\cdot"), c);
+  return [
+    `${EACH_FACTOR_ONCE} A factor with nothing under it can be written over 1:`,
+    `$$${start} = ${times(group(frac(a, 1)), group(frac(b, c)))} = ${times(a, group(frac(b, c)))}$$`,
+    OTHER_WAY,
+    `$$${start} = ${times(group(frac(a, c)), group(frac(b, 1)))} = ${times(group(frac(a, c)), b)}$$`,
+  ];
+}
+
+// (A·B) / C: C divides only one factor.
+function explainSplitProductNumerator(A, B, C) {
+  const [a, b, c] = colorBlocks(A, B, C);
+  const start = frac(times(a, b), c);
+  return [
+    `${EACH_FACTOR_ONCE} $${c}$ appears once, so only one factor gets divided by it:`,
+    `$$${start} = ${times(a, group(frac(b, c)))}$$`,
+    OTHER_WAY,
+    `$$${start} = ${times(group(frac(a, c)), b)}$$`,
+  ];
+}
+
+// A/C + B/C = A·(1/C) + B·(1/C) = (A + B)·(1/C) = (A + B)/C
+function explainCombineSameDenominator(A, B, C) {
+  const [a, b, c] = colorBlocks(A, B, C);
+  const oneOverC = group(frac(1, c));
+  return [
+    "Fractions with the same bottom can be combined by adding their tops:",
+    `$$${frac(a, c)} + ${frac(b, c)} = ${times(a, oneOverC)} + ${times(b, oneOverC)} = ${times(group(`${a} + ${b}`), oneOverC)} = ${frac(`${a} + ${b}`, c)}$$`,
+  ];
 }
 
 // ---------- fractions in fractions ----------
