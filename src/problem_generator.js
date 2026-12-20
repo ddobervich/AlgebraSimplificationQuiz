@@ -426,9 +426,69 @@ function moveDownTrue(joinBy = "*") {
   const expr2 = Expr.frac(numeratorCopy.join(joinBy), denominator.join(joinBy));
   const expr1 = Expr.frac(numerator.join(joinBy), denominatorCopy.join(joinBy));
 
-  return (
-    expr1.toString() + "\\quad \\longrightarrow \\quad" + expr2.toString()
-  );
+  const isProduct = joinBy !== "+";
+  return {
+    latex: expr1.toString() + "\\quad \\longrightarrow \\quad" + expr2.toString(),
+    explanation: (isProduct ? explainMoveFactor : explainMoveTermOfSum)(
+      numeratorCopy.map(String), denominatorCopy.map(String), A.toString(), B, randomIndex, randomIndex2
+    ),
+  };
+}
+
+// ----- "move up or down" explanations -----
+
+// x^B in the "moving" color.
+const movingPower = (base, exponent) =>
+  `\\textcolor{${BLOCK_COLORS[0]}}{${new Expr(base).pow(exponent)}}`;
+
+// Copy of `items` with `item` inserted at `index`.
+const insertAt = (items, index, item) => [...items.slice(0, index), item, ...items.slice(index)];
+
+// (n0 · x^B · n1) / (d0 · d1) = (n0·n1)/(d0·d1) · 1/x^{-B} = (n0·n1)/(d0 · x^{-B} · d1)
+function explainMoveFactor(topTerms, bottomTerms, base, B, topIndex, bottomIndex) {
+  const up = movingPower(base, B);
+  const down = movingPower(base, -B);
+  const topWith = times(...insertAt(topTerms, topIndex, up));
+  const bottomWith = times(...insertAt(bottomTerms, bottomIndex, down));
+  const rest = group(frac(times(...topTerms), times(...bottomTerms)));
+  return [
+    `A factor can move between the top and bottom of a fraction by changing the sign of its exponent, because $${up} = ${frac(1, down)}$:`,
+    `$$${frac(topWith, times(...bottomTerms))} = ${times(rest, up)} = ${times(rest, group(frac(1, down)))} = ${frac(times(...topTerms), bottomWith)}$$`,
+  ];
+}
+
+// (n0 + x^B + n1) / (d0 + d1): x^B is a term, so it can only move once it's in its own fraction.
+function explainMoveTermOfSum(topTerms, bottomTerms, base, B, topIndex) {
+  const up = movingPower(base, B);
+  const down = movingPower(base, -B);
+  const bottom = bottomTerms.join(" + ");
+  const topWith = insertAt(topTerms, topIndex, up).join(" + ");
+  const rest = frac(topTerms.join(" + "), bottom);
+  return [
+    "Changing the sign of an exponent to move it only works for a factor of the whole top or bottom. Here it is one term of a sum, so it can only move after it is split into its own fraction:",
+    `$$${frac(topWith, bottom)} = ${rest} + ${frac(up, bottom)} = ${rest} + ${frac(1, times(down, group(bottom)))}$$`,
+  ];
+}
+
+// a^{-k} / (a^{-k} · b^{-m} · c^{-n}) = a^{-k} · a^k · b^m · c^n = (a^k · b^m · c^n) / a^k
+function explainSwapAllFactors(vars, exponents) {
+  const power = (i, sign) => `\\textcolor{${BLOCK_COLORS[i]}}{${new Expr(vars[i]).pow(sign * exponents[i])}}`;
+  const bottom = times(power(0, 1), power(1, 1), power(2, 1));
+  const flipped = times(power(0, -1), power(1, -1), power(2, -1));
+  return [
+    "Each factor can move to the other level of the fraction by changing the sign of its exponent. Move the bottom factors up, then the top factor down:",
+    `$$${frac(power(0, 1), bottom)} = ${times(power(0, 1), flipped)} = ${frac(flipped, power(0, -1))}$$`,
+  ];
+}
+
+// a^{-k} / (a^{-k} + b^{-m} + c^{-n}): the bottom is a sum, so it moves only as one whole group.
+function explainSwapSum(vars, exponents) {
+  const power = (i, sign) => `\\textcolor{${BLOCK_COLORS[i]}}{${new Expr(vars[i]).pow(sign * exponents[i])}}`;
+  const bottom = `${power(0, 1)} + ${power(1, 1)} + ${power(2, 1)}`;
+  return [
+    "Only factors can switch levels by changing the sign of an exponent. The bottom is a sum, so it can only move as one whole group, with an exponent of $-1$ on the whole group:",
+    `$$${frac(power(0, 1), bottom)} = ${frac(`${group(bottom)}^{-1}`, power(0, -1))}$$`,
+  ];
 }
 
 function cancelThingsFalse() {
@@ -1219,8 +1279,11 @@ function moveItSwap(joinBy = "*") {
   const expr1 = numerator1.over(denominator1);
   const expr2 = denominator2.over(numerator2);
 
-  return expr1.toString() + "\\quad \\longrightarrow \\quad " + expr2.toString();
-  }
+  return {
+    latex: expr1.toString() + "\\quad \\longrightarrow \\quad " + expr2.toString(),
+    explanation: joinBy === "+" ? explainSwapSum(vars, exponents) : explainSwapAllFactors(vars, exponents),
+  };
+}
 
 const allProblems = [
   {
