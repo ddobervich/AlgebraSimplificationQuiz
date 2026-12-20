@@ -1,17 +1,5 @@
 import { Expr } from "./Expr.js";
 
-function insertRandom(array, element) {
-  const randomIndex = Math.floor(Math.random() * (array.length + 1));
-  array.splice(randomIndex, 0, element);
-  return array;
-}
-
-function exponentialTerm(base = "x", min = -10, max = 10) {
-  let out = new Expr(base);
-  out.pow(randomInt(min, max));
-  return out;
-}
-
 function randomInt(min, max) {
   for (;;) {
     const val = Math.floor(Math.random() * (max - min + 1)) + min;
@@ -333,12 +321,6 @@ function moveDownTrue(joinBy = "*") {
   const randomIndex2 = randomInt(0, denominator.length - 1);
   denominator.splice(randomIndex2, 0, moved);
 
-  console.log(numeratorCopy);
-  console.log(denominator);
-
-  console.log(numerator);
-  console.log(denominatorCopy);
-
   const expr2 = Expr.frac(numeratorCopy.join(joinBy), denominator.join(joinBy));
   const expr1 = Expr.frac(numerator.join(joinBy), denominatorCopy.join(joinBy));
 
@@ -426,12 +408,6 @@ function splitApartTrue() {
   return (
     expr1.toString() + "\\quad \\longrightarrow \\quad" + expr2.toString()
   );
-}
-
-function testNewLib() {
-  const A = new Expr("x").pow(2);
-  const expr1 = Expr.makeExpression("A / (A + 1)", { A });
-  return expr1.toString();
 }
 
 function moveItSwap(joinBy = "*") {
@@ -560,11 +536,6 @@ function randomProblem() {
   const item = allProblems[Math.floor(Math.random() * allProblems.length)];
   return () => item.problem();
 }
-
-//export function generateProblems(arraySize) {
-  //return Array.from({ length: arraySize }, testNewLib);
-//  return shuffle(allProblems).map((prob) => prob());
-//}
 
  export function generateProblems(arraySize) {
    return Array.from({ length: arraySize }, randomProblem).map((prob) => prob());
