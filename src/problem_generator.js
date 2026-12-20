@@ -1,5 +1,17 @@
 import { Expr } from "./Expr.js";
 
+function insertRandom(array, element) {
+  const randomIndex = Math.floor(Math.random() * (array.length + 1));
+  array.splice(randomIndex, 0, element);
+  return array;
+}
+
+function exponentialTerm(base = "x", min = -10, max = 10) {
+  let out = new Expr(base);
+  out.pow(randomInt(min, max));
+  return out;
+}
+
 function randomInt(min, max) {
   for (;;) {
     const val = Math.floor(Math.random() * (max - min + 1)) + min;
@@ -537,6 +549,11 @@ function randomProblem() {
   return () => item.problem();
 }
 
+//export function generateProblems(arraySize) {
+  //return Array.from({ length: arraySize }, testNewLib);
+//  return shuffle(allProblems).map((prob) => prob());
+//}
+
  export function generateProblems(arraySize) {
    return Array.from({ length: arraySize }, randomProblem).map((prob) => prob());
  }
@@ -636,7 +653,6 @@ function randomProblem() {
    { problem: () => splitApartFalse(), answer: false },
    { problem: () => splitApartFalse2(), answer: false },
    { problem: () => splitApartTrue(), answer: true },
-   { problem: () => moveItFalse(), answer: false },
  ];
 
  /** Returns one random quiz problem: { latex: string, answer: boolean }. */
