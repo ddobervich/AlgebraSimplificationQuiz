@@ -144,6 +144,51 @@
       .quiz-feedback.bad {
         color: #b71c1c;
       }
+      /* A question plus (after grading) its explanation box on the right */
+      .quiz-item {
+        min-width: 0;
+      }
+      .quiz-item.has-explanation {
+        grid-column: 1 / -1;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+        gap: 14px;
+        align-items: start;
+      }
+      @media (max-width: 960px) {
+        .quiz-item.has-explanation {
+          grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        }
+      }
+      @media (max-width: 640px) {
+        .quiz-item.has-explanation {
+          grid-template-columns: 1fr;
+        }
+      }
+      .quiz-explanation {
+        border: 1px solid #90caf9;
+        border-left: 4px solid #1565c0;
+        border-radius: 8px;
+        padding: 12px 16px;
+        background: #f3f8fd;
+        font-size: 0.95rem;
+        line-height: 1.5;
+        min-width: 0;
+      }
+      .quiz-explanation h3 {
+        margin: 0 0 8px;
+        font-size: 1rem;
+        color: #0d47a1;
+      }
+      .quiz-explanation p {
+        margin: 6px 0;
+      }
+      .quiz-explanation .explanation-math {
+        overflow-x: auto;
+      }
+      .quiz-explanation .katex-display {
+        margin: 0.4em 0;
+      }
       #results {
         display: none;
         margin-top: 24px;
@@ -410,9 +455,12 @@
         rows = data;
 
         rows.forEach((row, i) => {
+          const item = document.createElement("div");
+          item.className = "quiz-item";
           const wrap = document.createElement("div");
           wrap.className = "quiz-question";
           wrap.dataset.index = String(i);
+          item.appendChild(wrap);
 
           const label = document.createElement("div");
           label.className = "quiz-label";
@@ -454,8 +502,48 @@
           wrap.appendChild(feedback);
 
           wrap.userAnswer = undefined;
-          container.appendChild(wrap);
+          container.appendChild(item);
         });
+      }
+
+      /**
+       * Shows the row's explanation in a box to the right of its question.
+       * Paragraphs use $...$ for inline math; a paragraph that is all $$...$$ is a displayed equation.
+       */
+      function showExplanation(wrap, row) {
+        if (!row.explanation || row.explanation.length === 0) return;
+        const item = wrap.parentElement;
+        const box = document.createElement("aside");
+        box.className = "quiz-explanation";
+
+        const title = document.createElement("h3");
+        title.textContent = `Why it's ${row.answer ? "true" : "false"}`;
+        box.appendChild(title);
+
+        for (const para of row.explanation) {
+          const display = para.match(/^\$\$([\s\S]*)\$\$$/);
+          if (display) {
+            const div = document.createElement("div");
+            div.className = "explanation-math";
+            katex.render(display[1], div, { displayMode: true, throwOnError: false });
+            box.appendChild(div);
+            continue;
+          }
+          const p = document.createElement("p");
+          para.split("$").forEach((part, k) => {
+            if (k % 2 === 0) {
+              p.appendChild(document.createTextNode(part));
+            } else {
+              const span = document.createElement("span");
+              katex.render(part, span, { throwOnError: false });
+              p.appendChild(span);
+            }
+          });
+          box.appendChild(p);
+        }
+
+        item.appendChild(box);
+        item.classList.add("has-explanation");
       }
 
       function gradeQuiz() {
@@ -485,6 +573,7 @@
               const v = b.dataset.value === "true";
               if (v === row.answer) b.classList.add("selected");
             });
+            showExplanation(wrap, row);
             return;
           }
 
@@ -497,6 +586,7 @@
               correct: row.answer,
               yours: chosen,
             });
+            showExplanation(wrap, row);
           }
 
           wrap.classList.add("graded", ok ? "correct" : "incorrect");

@@ -616,53 +616,128 @@ function arrow(expr1, expr2) {
   return expr1.toString() + "\\quad \\longrightarrow \\quad " + expr2.toString();
 }
 
+// ----- Explanations -----
+// A generator may return { latex, explanation } instead of a plain LaTeX string.
+// `explanation` is an array of paragraphs. Inside a paragraph, $...$ is inline math;
+// a paragraph that is entirely $$...$$ is shown as a displayed equation.
+
+// Explanations are written as LaTeX strings rather than with Expr, so each block can be
+// colored and grouped once without Expr.times adding a second set of parentheses.
+
+// One color per block (A, B, C, D), used the same way in the text and the equations.
+const BLOCK_COLORS = ["#6a1b9a", "#2e7d32", "#e65100", "#0277bd"];
+
+// Colors each block; blocks with more than one term (a product or a sum) also get parentheses
+// so a student can see where each one starts and ends.
+function colorBlocks(...blocks) {
+  return blocks.map((block, i) => {
+    const s = block.toString();
+    const grouped = /\\cdot|\s\+\s/.test(s) ? `\\left(${s}\\right)` : s;
+    return `\\textcolor{${BLOCK_COLORS[i]}}{${grouped}}`;
+  });
+}
+
+const frac = (top, bottom) => `\\frac{${top}}{${bottom}}`;
+const times = (...factors) => factors.join(" \\cdot ");
+const group = (s) => `\\left(${s}\\right)`;
+
+// (A/B) / C = (A/B)·(1/C) = A / (B·C)
+function explainFracOverTerm(A, B, C) {
+  const [a, b, c] = colorBlocks(A, B, C);
+  return [
+    `Dividing by $${c}$ is the same as multiplying by $${frac(1, c)}$:`,
+    `$$${frac(frac(a, b), c)} = ${times(group(frac(a, b)), group(frac(1, c)))} = ${frac(a, times(b, c))}$$`,
+    `So $${c}$ goes in the denominator.`,
+  ];
+}
+
+// A / (B/C) = A·(C/B) = (A·C) / B
+function explainTermOverFrac(A, B, C) {
+  const [a, b, c] = colorBlocks(A, B, C);
+  return [
+    `Dividing by a fraction is the same as multiplying by its reciprocal (flip it):`,
+    `$$${frac(a, frac(b, c))} = ${times(a, group(frac(c, b)))} = ${frac(times(a, c), b)}$$`,
+    `So $${c}$ moves up to the numerator.`,
+  ];
+}
+
+// (A/B) / (C/D) = (A/B)·(D/C) = (A·D) / (B·C)
+function explainFracOverFrac(A, B, C, D) {
+  const [a, b, c, d] = colorBlocks(A, B, C, D);
+  return [
+    `Dividing by a fraction is the same as multiplying by its reciprocal (flip it):`,
+    `$$${frac(frac(a, b), frac(c, d))} = ${times(group(frac(a, b)), group(frac(d, c)))} = ${frac(times(a, d), times(b, c))}$$`,
+  ];
+}
+
 // (A/B) / C --> A / (B·C)
 function fracOverTermTrue() {
   const block = blockMaker();
   const [A, B, C] = [block(), block(), block()];
-  return arrow(A.over(B).over(C), A.over(B.times(C)));
+  return {
+    latex: arrow(A.over(B).over(C), A.over(B.times(C))),
+    explanation: explainFracOverTerm(A, B, C),
+  };
 }
 
 // (A/B) / C --> (A·C) / B
 function fracOverTermFalse() {
   const block = blockMaker();
   const [A, B, C] = [block(), block(), block()];
-  return arrow(A.over(B).over(C), A.times(C).over(B));
+  return {
+    latex: arrow(A.over(B).over(C), A.times(C).over(B)),
+    explanation: explainFracOverTerm(A, B, C),
+  };
 }
 
 // A / (B/C) --> (A·C) / B
 function termOverFracTrue() {
   const block = blockMaker();
   const [A, B, C] = [block(), block(), block()];
-  return arrow(A.over(B.over(C)), A.times(C).over(B));
+  return {
+    latex: arrow(A.over(B.over(C)), A.times(C).over(B)),
+    explanation: explainTermOverFrac(A, B, C),
+  };
 }
 
 // A / (B/C) --> A / (B·C)
 function termOverFracFalse() {
   const block = blockMaker();
   const [A, B, C] = [block(), block(), block()];
-  return arrow(A.over(B.over(C)), A.over(B.times(C)));
+  return {
+    latex: arrow(A.over(B.over(C)), A.over(B.times(C))),
+    explanation: explainTermOverFrac(A, B, C),
+  };
 }
 
 // (A/B) / (C/D) --> (A·D) / (B·C)
 function fracOverFracTrue() {
   const block = blockMaker();
   const [A, B, C, D] = [block(), block(), block(), block()];
-  return arrow(A.over(B).over(C.over(D)), A.times(D).over(B.times(C)));
+  return {
+    latex: arrow(A.over(B).over(C.over(D)), A.times(D).over(B.times(C))),
+    explanation: explainFracOverFrac(A, B, C, D),
+  };
 }
 
 // (A/B) / (C/D) --> A/B · D/C
 function fracOverFracReciprocalTrue() {
   const block = blockMaker();
   const [A, B, C, D] = [block(), block(), block(), block()];
-  return arrow(A.over(B).over(C.over(D)), fracTimesFrac(A.over(B), D.over(C)));
+  return {
+    latex: arrow(A.over(B).over(C.over(D)), fracTimesFrac(A.over(B), D.over(C))),
+    explanation: explainFracOverFrac(A, B, C, D),
+  };
 }
 
 // (A/B) / (C/D) --> (A·C) / (B·D)
 function fracOverFracStraightAcrossFalse() {
   const block = blockMaker();
   const [A, B, C, D] = [block(), block(), block(), block()];
-  return arrow(A.over(B).over(C.over(D)), A.times(C).over(B.times(D)));
+  return {
+    latex: arrow(A.over(B).over(C.over(D)), A.times(C).over(B.times(D))),
+    explanation: explainFracOverFrac(A, B, C, D),
+  };
 }
 
 // (A + B/C) / D --> (A·C + B) / (C·D)   (term order in the sum is random)
@@ -683,13 +758,43 @@ function sumWithFracOverTermFalse() {
   return arrow(top1.over(D), top2.over(C.times(D)));
 }
 
+// A / (B/C + D): combine the bottom over C, then flip.  `fracFirst`: whether B/C comes first in the sum.
+function explainTermOverSumWithFrac(A, B, C, D, fracFirst) {
+  const [a, b, c, d] = colorBlocks(A, B, C, D);
+  const sum = (x, y) => (fracFirst ? `${x} + ${y}` : `${y} + ${x}`);
+  const cd = times(c, d);
+  return [
+    `First combine the bottom into one fraction, using the common denominator $${c}$:`,
+    `$$${sum(frac(b, c), d)} = ${sum(frac(b, c), frac(cd, c))} = ${frac(sum(b, cd), c)}$$`,
+    `Then multiply by the reciprocal of that fraction (flip it):`,
+    `$$${frac(a, sum(frac(b, c), d))} = ${frac(a, frac(sum(b, cd), c))} = ${times(a, group(frac(c, sum(b, cd))))} = ${frac(times(a, c), sum(b, cd))}$$`,
+    `So every term on the bottom gets multiplied by $${c}$, including $${d}$.`,
+  ];
+}
+
+// 1 / (1/A + 1/B): combine the bottom over A·B, then flip.
+function explainReciprocalOfSum(A, B) {
+  const [a, b] = colorBlocks(A, B);
+  const ab = times(a, b);
+  return [
+    `First combine the bottom into one fraction, using the common denominator $${ab}$:`,
+    `$$${frac(1, a)} + ${frac(1, b)} = ${frac(b, ab)} + ${frac(a, ab)} = ${frac(`${a} + ${b}`, ab)}$$`,
+    `Then flip it:`,
+    `$$${frac(1, `${frac(1, a)} + ${frac(1, b)}`)} = ${frac(1, frac(`${a} + ${b}`, ab))} = ${frac(ab, `${a} + ${b}`)}$$`,
+    `You can't flip each piece of a sum separately; combine into one fraction first.`,
+  ];
+}
+
 // A / (B/C + D) --> (A·C) / (B + C·D)
 function termOverSumWithFracTrue() {
   const [A, B, C, D] = distinctMonomials(4, 1, 1);
   const fracFirst = Math.random() < 0.5;
   const bottom1 = fracFirst ? B.over(C).plus(D) : D.plus(B.over(C));
   const bottom2 = fracFirst ? B.plus(C.times(D)) : C.times(D).plus(B);
-  return arrow(A.over(bottom1), A.times(C).over(bottom2));
+  return {
+    latex: arrow(A.over(bottom1), A.times(C).over(bottom2)),
+    explanation: explainTermOverSumWithFrac(A, B, C, D, fracFirst),
+  };
 }
 
 // A / (B/C + D) --> (A·C) / (B + D)
@@ -698,21 +803,30 @@ function termOverSumWithFracFalse() {
   const fracFirst = Math.random() < 0.5;
   const bottom1 = fracFirst ? B.over(C).plus(D) : D.plus(B.over(C));
   const bottom2 = fracFirst ? B.plus(D) : D.plus(B);
-  return arrow(A.over(bottom1), A.times(C).over(bottom2));
+  return {
+    latex: arrow(A.over(bottom1), A.times(C).over(bottom2)),
+    explanation: explainTermOverSumWithFrac(A, B, C, D, fracFirst),
+  };
 }
 
 // 1 / (1/A + 1/B) --> (A·B) / (A + B)
 function reciprocalOfSumTrue() {
   const [A, B] = distinctMonomials(2, 1, 1);
   const one = new Expr("1");
-  return arrow(one.over(one.over(A).plus(one.over(B))), A.times(B).over(A.plus(B)));
+  return {
+    latex: arrow(one.over(one.over(A).plus(one.over(B))), A.times(B).over(A.plus(B))),
+    explanation: explainReciprocalOfSum(A, B),
+  };
 }
 
 // 1 / (1/A + 1/B) --> A + B
 function reciprocalOfSumFalse() {
   const [A, B] = distinctMonomials(2, 1, 1);
   const one = new Expr("1");
-  return arrow(one.over(one.over(A).plus(one.over(B))), A.plus(B));
+  return {
+    latex: arrow(one.over(one.over(A).plus(one.over(B))), A.plus(B)),
+    explanation: explainReciprocalOfSum(A, B),
+  };
 }
 
 function moveItSwap(joinBy = "*") {
@@ -921,9 +1035,16 @@ function shuffle(arr) {
   return copy;
 }
 
+/** Runs a problem generator; returns { latex, explanation } (explanation is null if the type has none). */
+function runProblem(item) {
+  const out = item.problem();
+  if (typeof out === "string") return { latex: out, explanation: null };
+  return { latex: out.latex, explanation: out.explanation ?? null };
+}
+
 function randomProblem() {
   const item = allProblems[Math.floor(Math.random() * allProblems.length)];
-  return () => item.problem();
+  return () => runProblem(item).latex;
 }
 
 //export function generateProblems(arraySize) {
@@ -937,7 +1058,7 @@ function randomProblem() {
 
  /** Returns one problem from each problem type (the full set you were choosing from). */
  export function getAllProblems() {
-   return allProblems.map((item) => item.problem());
+   return allProblems.map((item) => runProblem(item).latex);
  }
 
  /**
@@ -947,7 +1068,7 @@ function randomProblem() {
    return allProblems.map((item) => ({
      displayName: item.displayName,
      answer: item.answer,
-     latex: item.problem(),
+     ...runProblem(item),
    }));
  }
 
@@ -971,7 +1092,7 @@ function randomProblem() {
      .map((item) => ({
        displayName: item.displayName,
        answer: item.answer,
-       latex: item.problem(),
+       ...runProblem(item),
      }));
  }
 
@@ -996,7 +1117,7 @@ function randomProblem() {
        rows.push({
          displayName: item.displayName,
          answer: item.answer,
-         latex: item.problem(),
+         ...runProblem(item),
        });
      }
    } else {
@@ -1005,7 +1126,7 @@ function randomProblem() {
        rows.push({
          displayName: item.displayName,
          answer: item.answer,
-         latex: item.problem(),
+         ...runProblem(item),
        });
      }
    }
@@ -1035,7 +1156,7 @@ function randomProblem() {
  /** Returns one random quiz problem: { latex: string, answer: boolean }. */
  export function getRandomQuizProblem() {
    const item = quizProblems[Math.floor(Math.random() * quizProblems.length)];
-   return { latex: item.problem(), answer: item.answer };
+   return { ...runProblem(item), answer: item.answer };
  }
 
  /** Number of problem types (for initializing per-type stats). */
@@ -1068,7 +1189,7 @@ function randomProblem() {
    const idx = eligible[chosen];
    const item = quizProblems[idx];
    return {
-     latex: item.problem(),
+     ...runProblem(item),
      answer: item.answer,
      problemTypeIndex: idx,
    };
