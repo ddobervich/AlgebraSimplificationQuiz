@@ -590,6 +590,131 @@ function splitOneTermFalse() {
   return expr1.toString() + "\\quad \\longrightarrow \\quad " + expr2.toString();
 }
 
+// ---------- fractions in fractions ----------
+
+// Returns a function that makes blocks with no variables in common.
+// Each block is a single term (x^3), a product (x^2 · y) or a sum (x^2 + y).
+// Sums get parentheses automatically when multiplied (see Expr.times).
+function blockMaker() {
+  const names = Expr.randomVarNames(Expr.varNames.length);
+  let next = 0;
+  const term = () => new Expr(names[next++]).pow(randomInt(1, 4));
+  return () => {
+    const r = Math.random();
+    if (r < 0.5) return term();
+    if (r < 0.75) return term().times(term());
+    return term().plus(term());
+  };
+}
+
+// Product shown with a dot, without wrapping fractions that contain sums in parentheses.
+function fracTimesFrac(f1, f2) {
+  return new Expr(`${f1} \\cdot ${f2}`);
+}
+
+function arrow(expr1, expr2) {
+  return expr1.toString() + "\\quad \\longrightarrow \\quad " + expr2.toString();
+}
+
+// (A/B) / C --> A / (B·C)
+function fracOverTermTrue() {
+  const block = blockMaker();
+  const [A, B, C] = [block(), block(), block()];
+  return arrow(A.over(B).over(C), A.over(B.times(C)));
+}
+
+// (A/B) / C --> (A·C) / B
+function fracOverTermFalse() {
+  const block = blockMaker();
+  const [A, B, C] = [block(), block(), block()];
+  return arrow(A.over(B).over(C), A.times(C).over(B));
+}
+
+// A / (B/C) --> (A·C) / B
+function termOverFracTrue() {
+  const block = blockMaker();
+  const [A, B, C] = [block(), block(), block()];
+  return arrow(A.over(B.over(C)), A.times(C).over(B));
+}
+
+// A / (B/C) --> A / (B·C)
+function termOverFracFalse() {
+  const block = blockMaker();
+  const [A, B, C] = [block(), block(), block()];
+  return arrow(A.over(B.over(C)), A.over(B.times(C)));
+}
+
+// (A/B) / (C/D) --> (A·D) / (B·C)
+function fracOverFracTrue() {
+  const block = blockMaker();
+  const [A, B, C, D] = [block(), block(), block(), block()];
+  return arrow(A.over(B).over(C.over(D)), A.times(D).over(B.times(C)));
+}
+
+// (A/B) / (C/D) --> A/B · D/C
+function fracOverFracReciprocalTrue() {
+  const block = blockMaker();
+  const [A, B, C, D] = [block(), block(), block(), block()];
+  return arrow(A.over(B).over(C.over(D)), fracTimesFrac(A.over(B), D.over(C)));
+}
+
+// (A/B) / (C/D) --> (A·C) / (B·D)
+function fracOverFracStraightAcrossFalse() {
+  const block = blockMaker();
+  const [A, B, C, D] = [block(), block(), block(), block()];
+  return arrow(A.over(B).over(C.over(D)), A.times(C).over(B.times(D)));
+}
+
+// (A + B/C) / D --> (A·C + B) / (C·D)   (term order in the sum is random)
+function sumWithFracOverTermTrue() {
+  const [A, B, C, D] = distinctMonomials(4, 1, 1);
+  const fracFirst = Math.random() < 0.5;
+  const top1 = fracFirst ? B.over(C).plus(A) : A.plus(B.over(C));
+  const top2 = fracFirst ? B.plus(A.times(C)) : A.times(C).plus(B);
+  return arrow(top1.over(D), top2.over(C.times(D)));
+}
+
+// (A + B/C) / D --> (A + B) / (C·D)
+function sumWithFracOverTermFalse() {
+  const [A, B, C, D] = distinctMonomials(4, 1, 1);
+  const fracFirst = Math.random() < 0.5;
+  const top1 = fracFirst ? B.over(C).plus(A) : A.plus(B.over(C));
+  const top2 = fracFirst ? B.plus(A) : A.plus(B);
+  return arrow(top1.over(D), top2.over(C.times(D)));
+}
+
+// A / (B/C + D) --> (A·C) / (B + C·D)
+function termOverSumWithFracTrue() {
+  const [A, B, C, D] = distinctMonomials(4, 1, 1);
+  const fracFirst = Math.random() < 0.5;
+  const bottom1 = fracFirst ? B.over(C).plus(D) : D.plus(B.over(C));
+  const bottom2 = fracFirst ? B.plus(C.times(D)) : C.times(D).plus(B);
+  return arrow(A.over(bottom1), A.times(C).over(bottom2));
+}
+
+// A / (B/C + D) --> (A·C) / (B + D)
+function termOverSumWithFracFalse() {
+  const [A, B, C, D] = distinctMonomials(4, 1, 1);
+  const fracFirst = Math.random() < 0.5;
+  const bottom1 = fracFirst ? B.over(C).plus(D) : D.plus(B.over(C));
+  const bottom2 = fracFirst ? B.plus(D) : D.plus(B);
+  return arrow(A.over(bottom1), A.times(C).over(bottom2));
+}
+
+// 1 / (1/A + 1/B) --> (A·B) / (A + B)
+function reciprocalOfSumTrue() {
+  const [A, B] = distinctMonomials(2, 1, 1);
+  const one = new Expr("1");
+  return arrow(one.over(one.over(A).plus(one.over(B))), A.times(B).over(A.plus(B)));
+}
+
+// 1 / (1/A + 1/B) --> A + B
+function reciprocalOfSumFalse() {
+  const [A, B] = distinctMonomials(2, 1, 1);
+  const one = new Expr("1");
+  return arrow(one.over(one.over(A).plus(one.over(B))), A.plus(B));
+}
+
 function moveItSwap(joinBy = "*") {
   //if (joinBy === "*") joinBy = "\\cdot ";
 
@@ -756,6 +881,15 @@ const allProblems = [
     answer: false,
     displayName: "split apart"
   },
+  { problem: () => fracOverTermTrue(), answer: true, displayName: "fractions in fractions" },
+  { problem: () => fracOverTermFalse(), answer: false, displayName: "fractions in fractions" },
+  { problem: () => termOverFracTrue(), answer: true, displayName: "fractions in fractions" },
+  { problem: () => termOverFracFalse(), answer: false, displayName: "fractions in fractions" },
+  { problem: () => fracOverFracTrue(), answer: true, displayName: "fractions in fractions" },
+  { problem: () => fracOverFracReciprocalTrue(), answer: true, displayName: "fractions in fractions" },
+  { problem: () => fracOverFracStraightAcrossFalse(), answer: false, displayName: "fractions in fractions" },
+  { problem: () => termOverSumWithFracFalse(), answer: false, displayName: "fractions in fractions" },
+  { problem: () => reciprocalOfSumFalse(), answer: false, displayName: "fractions in fractions" },
   {
     problem: () => moveDownTrue(),
     answer: true,
