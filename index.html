@@ -282,7 +282,7 @@
             name="questionCount"
             min="1"
             max="100"
-            value="5"
+            value="1"
           />
         </label>
         <button type="button" id="submitQuiz">Submit answers</button>
@@ -379,7 +379,7 @@
       function readQuestionCount() {
         const raw = document.getElementById("questionCount").value;
         let n = parseInt(raw, 10);
-        if (!Number.isFinite(n) || n < 1) n = 5;
+        if (!Number.isFinite(n) || n < 1) n = 1;
         if (n > 100) n = 100;
         return n;
       }
