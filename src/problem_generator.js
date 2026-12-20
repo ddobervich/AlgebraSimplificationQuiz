@@ -528,6 +528,68 @@ function splitApartTrue() {
   );
 }
 
+// Sum of two terms in random order.
+function shuffledSum(a, b) {
+  return Math.random() < 0.5 ? a.plus(b) : b.plus(a);
+}
+
+// (A·B) / (C·D) --> A/C · B/D  (any pairing of top and bottom factors)
+function splitProductFractionTrue() {
+  const [A, B, C, D] = distinctMonomials(4, 1, 1);
+  const expr1 = shuffledProduct(A, B).over(shuffledProduct(C, D));
+  const [bottom1, bottom2] = Math.random() < 0.5 ? [C, D] : [D, C];
+  const expr2 = shuffledProduct(A.over(bottom1), B.over(bottom2));
+  return expr1.toString() + "\\quad \\longrightarrow \\quad " + expr2.toString();
+}
+
+// C / (A·B) --> C/A · 1/B
+function splitProductDenominatorTrue() {
+  const [A, B, C] = distinctMonomials(3, 1, 1);
+  const expr1 = C.over(shuffledProduct(A, B));
+  const expr2 = shuffledProduct(C.over(A), new Expr("1").over(B));
+  return expr1.toString() + "\\quad \\longrightarrow \\quad " + expr2.toString();
+}
+
+// (A·B) / C --> A · B/C
+function pullFactorOutTrue() {
+  const [A, B, C] = distinctMonomials(3, 1, 1);
+  const expr1 = shuffledProduct(A, B).over(C);
+  const expr2 = A.times(B.over(C));
+  return expr1.toString() + "\\quad \\longrightarrow \\quad " + expr2.toString();
+}
+
+// A/C + B/C --> (A + B) / C
+function combineSameDenominatorTrue() {
+  const [A, B, C] = distinctMonomials(3, 1, 1);
+  const expr1 = A.over(C).plus(B.over(C));
+  const expr2 = A.plus(B).over(C);
+  return expr1.toString() + "\\quad \\longrightarrow \\quad " + expr2.toString();
+}
+
+// (A + B) / (C + D) --> A/C + B/D
+function splitSumDenominatorFalse() {
+  const [A, B, C, D] = distinctMonomials(4, 1, 1);
+  const expr1 = A.plus(B).over(C.plus(D));
+  const expr2 = A.over(C).plus(B.over(D));
+  return expr1.toString() + "\\quad \\longrightarrow \\quad " + expr2.toString();
+}
+
+// (A·B) / C --> A/C · B/C
+function splitProductNumeratorFalse() {
+  const [A, B, C] = distinctMonomials(3, 1, 1);
+  const expr1 = A.times(B).over(C);
+  const expr2 = A.over(C).times(B.over(C));
+  return expr1.toString() + "\\quad \\longrightarrow \\quad " + expr2.toString();
+}
+
+// (A + B) / C --> A/C + B  (only one term divided)
+function splitOneTermFalse() {
+  const [A, B, C] = distinctMonomials(3, 1, 1);
+  const expr1 = A.plus(B).over(C);
+  const expr2 = shuffledSum(A.over(C), B);
+  return expr1.toString() + "\\quad \\longrightarrow \\quad " + expr2.toString();
+}
+
 function moveItSwap(joinBy = "*") {
   //if (joinBy === "*") joinBy = "\\cdot ";
 
@@ -657,6 +719,41 @@ const allProblems = [
   {
     problem: () => splitApartTrue(),
     answer: true,
+    displayName: "split apart"
+  },
+  {
+    problem: () => splitProductFractionTrue(),
+    answer: true,
+    displayName: "split apart"
+  },
+  {
+    problem: () => splitProductDenominatorTrue(),
+    answer: true,
+    displayName: "split apart"
+  },
+  {
+    problem: () => pullFactorOutTrue(),
+    answer: true,
+    displayName: "split apart"
+  },
+  {
+    problem: () => combineSameDenominatorTrue(),
+    answer: true,
+    displayName: "split apart"
+  },
+  {
+    problem: () => splitSumDenominatorFalse(),
+    answer: false,
+    displayName: "split apart"
+  },
+  {
+    problem: () => splitProductNumeratorFalse(),
+    answer: false,
+    displayName: "split apart"
+  },
+  {
+    problem: () => splitOneTermFalse(),
+    answer: false,
     displayName: "split apart"
   },
   {
