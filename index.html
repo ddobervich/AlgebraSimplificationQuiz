@@ -96,6 +96,10 @@
         font-weight: 500;
         color: #333;
       }
+      .quiz-prompt {
+        font-size: 0.95rem;
+        color: #444;
+      }
       .quiz-math {
         margin: 10px 0 12px;
         overflow-x: auto;
@@ -520,6 +524,11 @@
           label.innerHTML = `<span>${i + 1}.</span> <span class="display-name"></span>`;
           label.querySelector(".display-name").textContent = row.displayName;
           wrap.appendChild(label);
+
+          const prompt = document.createElement("div");
+          prompt.className = "quiz-prompt";
+          prompt.textContent = "Is the simplification valid?";
+          wrap.appendChild(prompt);
 
           const mathWrap = document.createElement("div");
           mathWrap.className = "quiz-math";
