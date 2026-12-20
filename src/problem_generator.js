@@ -346,11 +346,14 @@ function cancelThingsFalse() {
     Expr.smallExpr(randomInt(1, 2)),
     Expr.smallExpr(randomInt(1, 2)),
   ];
-  const expr1 = expressions[0].over(shuffle(expressions).join(" + "));
+  const aFirst = Math.random() < 0.5;
+  const sum = aFirst ? expressions : [expressions[1], expressions[0]];
+  const expr1 = expressions[0].over(sum.join(" + "));
   const expr2 = new Expr("1").over(expressions.slice(1, expressions.length));
-  return (
-    expr1.toString() + "\\quad \\longrightarrow \\quad" + expr2.toString()
-  );
+  return {
+    latex: expr1.toString() + "\\quad \\longrightarrow \\quad" + expr2.toString(),
+    explanation: explainTermOverSumWithIt(expressions[0], expressions[1], aFirst),
+  };
 }
 
 function cancelThingsFalse2() {
@@ -358,12 +361,15 @@ function cancelThingsFalse2() {
     Expr.smallExpr(randomInt(1, 2)),
     Expr.smallExpr(randomInt(1, 2)),
   ];
-  const expr1 = expressions[0].over(shuffle(expressions).join(" + "));
+  const aFirst = Math.random() < 0.5;
+  const sum = aFirst ? expressions : [expressions[1], expressions[0]];
+  const expr1 = expressions[0].over(sum.join(" + "));
   const expr2 = expressions.slice(1, expressions.length);
 
-  return (
-    expr1.toString() + "\\quad \\longrightarrow \\quad " + expr2.toString()
-  );
+  return {
+    latex: expr1.toString() + "\\quad \\longrightarrow \\quad " + expr2.toString(),
+    explanation: explainTermOverSumWithIt(expressions[0], expressions[1], aFirst),
+  };
 }
 
 // `count` monomials like x^3y^2 that share no variables with each other.
@@ -383,29 +389,45 @@ function shuffledProduct(a, b) {
   return Math.random() < 0.5 ? a.times(b) : b.times(a);
 }
 
+const coinFlip = () => Math.random() < 0.5;
+
 // A / (A·B) --> 1 / B
 function cancelWholeNumeratorTrue() {
   const [A, B] = distinctMonomials(2);
-  const expr1 = A.over(shuffledProduct(A, B));
+  const aFirst = coinFlip();
+  const expr1 = A.over(aFirst ? A.times(B) : B.times(A));
   const expr2 = new Expr("1").over(B);
-  return expr1.toString() + "\\quad \\longrightarrow \\quad" + expr2.toString();
+  return {
+    latex: expr1.toString() + "\\quad \\longrightarrow \\quad" + expr2.toString(),
+    explanation: explainCancelWholeNumerator(A, B, aFirst),
+  };
 }
 
 // (A·B) / (A·C) --> B / C
 function cancelCommonFactorTrue() {
   const [A, B, C] = distinctMonomials(3);
-  const expr1 = shuffledProduct(A, B).over(shuffledProduct(A, C));
-  const expr2 = B.over(C);
-  return expr1.toString() + "\\quad \\longrightarrow \\quad" + expr2.toString();
+  const aFirstTop = coinFlip();
+  const aFirstBottom = coinFlip();
+  const top = aFirstTop ? A.times(B) : B.times(A);
+  const bottom = aFirstBottom ? A.times(C) : C.times(A);
+  return {
+    latex: top.over(bottom).toString() + "\\quad \\longrightarrow \\quad" + B.over(C).toString(),
+    explanation: explainCancelCommonFactor(A, B, C, aFirstTop, aFirstBottom),
+  };
 }
 
 // (A + B)·C / ((A + B)·D) --> C / D
 function cancelCommonSumFactorTrue() {
   const [A, B, C, D] = distinctMonomials(4);
   const S = A.plus(B);
-  const expr1 = shuffledProduct(S, C).over(shuffledProduct(S, D));
-  const expr2 = C.over(D);
-  return expr1.toString() + "\\quad \\longrightarrow \\quad" + expr2.toString();
+  const sFirstTop = coinFlip();
+  const sFirstBottom = coinFlip();
+  const top = sFirstTop ? S.times(C) : C.times(S);
+  const bottom = sFirstBottom ? S.times(D) : D.times(S);
+  return {
+    latex: top.over(bottom).toString() + "\\quad \\longrightarrow \\quad" + C.over(D).toString(),
+    explanation: explainCancelCommonFactor(S, C, D, sFirstTop, sFirstBottom),
+  };
 }
 
 // (A·B + A·C) / A --> B + C
@@ -413,7 +435,10 @@ function cancelFactorFromEveryTermTrue() {
   const [A, B, C] = distinctMonomials(3);
   const expr1 = A.times(B).plus(A.times(C)).over(A);
   const expr2 = B.plus(C);
-  return expr1.toString() + "\\quad \\longrightarrow \\quad " + expr2.toString();
+  return {
+    latex: expr1.toString() + "\\quad \\longrightarrow \\quad " + expr2.toString(),
+    explanation: explainCancelFactorFromEveryTerm(A, B, C),
+  };
 }
 
 // x^5 y^2 / (x^3 y^4) --> x^2 / y^2
@@ -441,7 +466,10 @@ function cancelPowersTrue() {
   const top = topLeft.length ? topLeft.join("") : "1";
   const expr2 = bottomLeft.length ? Expr.frac(top, bottomLeft.join("")) : new Expr(top);
 
-  return expr1.toString() + "\\quad \\longrightarrow \\quad " + expr2.toString();
+  return {
+    latex: expr1.toString() + "\\quad \\longrightarrow \\quad " + expr2.toString(),
+    explanation: explainCancelPowers(vars, numerExps, denomExps),
+  };
 }
 
 // (A·B + C) / A --> B + C  (A is only a factor of one term)
@@ -451,25 +479,138 @@ function cancelFromOneTermFalse() {
   const abFirst = Math.random() < 0.5;
   const expr1 = (abFirst ? AB.plus(C) : C.plus(AB)).over(A);
   const expr2 = abFirst ? B.plus(C) : C.plus(B);
-  return expr1.toString() + "\\quad \\longrightarrow \\quad " + expr2.toString();
+  return {
+    latex: expr1.toString() + "\\quad \\longrightarrow \\quad " + expr2.toString(),
+    explanation: explainCancelFromOneTerm(A, B, C, abFirst),
+  };
 }
 
 // (A + B) / (A + C) --> B / C
 function cancelMatchingTermsFalse() {
   const [A, B, C] = distinctMonomials(3);
-  const numer = Math.random() < 0.5 ? A.plus(B) : B.plus(A);
-  const denom = Math.random() < 0.5 ? A.plus(C) : C.plus(A);
+  const aFirstTop = coinFlip();
+  const aFirstBottom = coinFlip();
+  const numer = aFirstTop ? A.plus(B) : B.plus(A);
+  const denom = aFirstBottom ? A.plus(C) : C.plus(A);
   const expr1 = numer.over(denom);
   const expr2 = B.over(C);
-  return expr1.toString() + "\\quad \\longrightarrow \\quad" + expr2.toString();
+  return {
+    latex: expr1.toString() + "\\quad \\longrightarrow \\quad" + expr2.toString(),
+    explanation: explainCancelMatchingTerms(A, B, C, aFirstTop, aFirstBottom),
+  };
 }
 
 // (A + B) / A --> B
 function cancelTermOverItselfFalse() {
   const [A, B] = distinctMonomials(2);
-  const numer = Math.random() < 0.5 ? A.plus(B) : B.plus(A);
+  const aFirst = coinFlip();
+  const numer = aFirst ? A.plus(B) : B.plus(A);
   const expr1 = numer.over(A);
-  return expr1.toString() + "\\quad \\longrightarrow \\quad " + B.toString();
+  return {
+    latex: expr1.toString() + "\\quad \\longrightarrow \\quad " + B.toString(),
+    explanation: explainCancelTermOverItself(A, B, aFirst),
+  };
+}
+
+// ----- "cancel things" explanations -----
+// Blocks are colored with colorBlocks/frac/times/group, defined with the other explanation helpers below.
+
+const FACTORS_NOT_TERMS =
+  "You can only cancel factors (things multiplied), not terms (things added).";
+
+// Writes x and y in the given order.
+const ordered = (xFirst, x, y, join) => (xFirst ? `${x} ${join} ${y}` : `${y} ${join} ${x}`);
+
+// A / (A + B): A is a term on the bottom, so dividing it out leaves 1 + B/A, not B.
+function explainTermOverSumWithIt(A, B, aFirst) {
+  const [a, b] = colorBlocks(A, B);
+  return [
+    FACTORS_NOT_TERMS,
+    `Dividing top and bottom by $${a}$ leaves a 1 where each $${a}$ was:`,
+    `$$${frac(a, ordered(aFirst, a, b, "+"))} = ${frac(frac(a, a), ordered(aFirst, frac(a, a), frac(b, a), "+"))} = ${frac(1, ordered(aFirst, 1, frac(b, a), "+"))}$$`,
+  ];
+}
+
+// A / (A·B) --> 1 / B
+function explainCancelWholeNumerator(A, B, aFirst) {
+  const [a, b] = colorBlocks(A, B);
+  return [
+    `A factor on both top and bottom cancels, because it divides to 1:`,
+    `$$${frac(a, ordered(aFirst, a, b, "\\cdot"))} = ${times(group(frac(a, a)), group(frac(1, b)))} = ${times(1, frac(1, b))} = ${frac(1, b)}$$`,
+  ];
+}
+
+// (A·B)/(A·C) --> B/C ; also used for ((A + B)·C)/((A + B)·D) with A + B as one block.
+function explainCancelCommonFactor(A, B, C, aFirstTop, aFirstBottom) {
+  const [a, b, c] = colorBlocks(A, B, C);
+  return [
+    `A factor on both top and bottom cancels, because it divides to 1:`,
+    `$$${frac(ordered(aFirstTop, a, b, "\\cdot"), ordered(aFirstBottom, a, c, "\\cdot"))} = ${times(group(frac(a, a)), group(frac(b, c)))} = ${frac(b, c)}$$`,
+  ];
+}
+
+// (A·B + A·C) / A --> B + C
+function explainCancelFactorFromEveryTerm(A, B, C) {
+  const [a, b, c] = colorBlocks(A, B, C);
+  return [
+    `$${a}$ is a factor of every term on top, so factor it out; then it cancels:`,
+    `$$${frac(`${times(a, b)} + ${times(a, c)}`, a)} = ${frac(times(a, group(`${b} + ${c}`)), a)} = ${b} + ${c}$$`,
+  ];
+}
+
+// x^5 y^2 / (x^3 y^4): matching bases cancel; subtract exponents, and what's left stays on the bigger side.
+function explainCancelPowers(vars, numerExps, denomExps) {
+  const colored = (v, i, e) => `\\textcolor{${BLOCK_COLORS[i]}}{${new Expr(v).pow(e)}}`;
+  const top = vars.map((v, i) => colored(v, i, numerExps[i])).join("");
+  const bottom = vars.map((v, i) => colored(v, i, denomExps[i])).join("");
+  const pieces = vars.map((v, i) => group(frac(colored(v, i, numerExps[i]), colored(v, i, denomExps[i]))));
+  const leftovers = vars.map((v, i) => {
+    const m = numerExps[i], n = denomExps[i];
+    return m > n ? colored(v, i, `${m}-${n}`) : frac(1, colored(v, i, `${n}-${m}`));
+  });
+  // The simplified answer, built the same way as in cancelPowersTrue but colored.
+  const answerTop = [];
+  const answerBottom = [];
+  vars.forEach((v, i) => {
+    const diff = numerExps[i] - denomExps[i];
+    if (diff > 0) answerTop.push(colored(v, i, diff));
+    else answerBottom.push(colored(v, i, -diff));
+  });
+  const aTop = answerTop.length ? answerTop.join("") : "1";
+  const answer = answerBottom.length ? frac(aTop, answerBottom.join("")) : aTop;
+  return [
+    `Each base on top cancels with the same base on the bottom. Subtract the exponents, and whatever is left stays on the side that had more:`,
+    `$$${frac(top, bottom)} = ${times(...pieces)} = ${times(...leftovers)} = ${answer}$$`,
+  ];
+}
+
+// (A·B + C) / A --> B + C/A (only the first term has A as a factor)
+function explainCancelFromOneTerm(A, B, C, abFirst) {
+  const [a, b, c] = colorBlocks(A, B, C);
+  const ab = times(a, b);
+  return [
+    `To cancel $${a}$, it has to be a factor of the whole top, but it is only a factor of one term. Split the fraction to see what really happens:`,
+    `$$${frac(ordered(abFirst, ab, c, "+"), a)} = ${ordered(abFirst, frac(ab, a), frac(c, a), "+")} = ${ordered(abFirst, b, frac(c, a), "+")}$$`,
+  ];
+}
+
+// (A + B) / (A + C): nothing cancels.
+function explainCancelMatchingTerms(A, B, C, aFirstTop, aFirstBottom) {
+  const [a, b, c] = colorBlocks(A, B, C);
+  return [
+    FACTORS_NOT_TERMS,
+    `$${a}$ is added on the top and on the bottom, so it is a term, not a factor. Nothing cancels: $${frac(ordered(aFirstTop, a, b, "+"), ordered(aFirstBottom, a, c, "+"))}$ is already fully simplified.`,
+  ];
+}
+
+// (A + B) / A --> 1 + B/A
+function explainCancelTermOverItself(A, B, aFirst) {
+  const [a, b] = colorBlocks(A, B);
+  return [
+    FACTORS_NOT_TERMS,
+    `Split the fraction instead. $${a}$ over $${a}$ leaves 1, not 0:`,
+    `$$${frac(ordered(aFirst, a, b, "+"), a)} = ${ordered(aFirst, frac(a, a), frac(b, a), "+")} = ${ordered(aFirst, 1, frac(b, a), "+")}$$`,
+  ];
 }
 
 function splitApartFalse() {
