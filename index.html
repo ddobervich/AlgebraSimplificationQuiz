@@ -375,8 +375,60 @@
 
       let rows = [];
       let graded = false;
+      // ----- URL parameters -----
+      // ?types=cancel-things,split-apart  checks only those categories on load
+      //   (lowercase, hyphens for spaces; capitals and spaces also accepted; unknown names ignored).
+      // ?count=5  sets the number of questions.
+      // The address bar is kept in sync as the checkboxes and count change, so the
+      // current setup can be copied and shared.
+
+      /** "cancel things" -> "cancel-things" */
+      function categorySlug(name) {
+        return name.trim().toLowerCase().replace(/[\s-]+/g, "-");
+      }
+
+      /** Categories named in ?types=, or all of them if it's missing or nothing matches. */
+      function categoriesFromUrl() {
+        const all = getUniqueQuizDisplayNames();
+        const raw = new URLSearchParams(location.search).get("types");
+        if (raw === null) return new Set(all);
+        const wanted = new Set(raw.split(",").map(categorySlug).filter(Boolean));
+        const matched = all.filter((name) => wanted.has(categorySlug(name)));
+        return new Set(matched.length > 0 ? matched : all);
+      }
+
+      function applyCountFromUrl() {
+        const n = parseInt(new URLSearchParams(location.search).get("count"), 10);
+        if (Number.isFinite(n) && n >= 1 && n <= 100) {
+          document.getElementById("questionCount").value = String(n);
+        }
+      }
+
+      /** Rewrites the address bar (without reloading) to match the current checkboxes and count. */
+      function updateUrl() {
+        const params = new URLSearchParams(location.search);
+        params.delete("types");
+        params.delete("count");
+        const parts = [];
+        const other = params.toString();
+        if (other) parts.push(other);
+
+        const all = getUniqueQuizDisplayNames();
+        if (allowedDisplayNames.size !== all.length) {
+          // Built by hand so the commas stay readable instead of becoming %2C.
+          const slugs = all.filter((n) => allowedDisplayNames.has(n)).map(categorySlug);
+          parts.push(`types=${slugs.join(",")}`);
+        }
+        const count = readQuestionCount();
+        if (count !== 1) parts.push(`count=${count}`);
+
+        const query = parts.length ? `?${parts.join("&")}` : "";
+        history.replaceState(null, "", `${location.pathname}${query}${location.hash}`);
+      }
+
       /** @type {Set<string>} */
-      let allowedDisplayNames = new Set(getUniqueQuizDisplayNames());
+      let allowedDisplayNames = categoriesFromUrl();
+      applyCountFromUrl();
 
       const filterDock = document.getElementById("filterDock");
       const filterToggle = document.getElementById("filterToggle");
@@ -399,6 +451,7 @@
           cb.addEventListener("change", () => {
             if (cb.checked) allowedDisplayNames.add(name);
             else allowedDisplayNames.delete(name);
+            updateUrl();
             renderQuiz();
           });
           filterCheckboxes.appendChild(row);
@@ -635,6 +688,8 @@
       document.getElementById("submitQuiz").addEventListener("click", gradeQuiz);
       document.getElementById("makeNewSet").addEventListener("click", renderQuiz);
       document.getElementById("newQuiz").addEventListener("click", renderQuiz);
+
+      document.getElementById("questionCount").addEventListener("change", updateUrl);
 
       buildFilterUi();
       renderQuiz();
